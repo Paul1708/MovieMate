@@ -131,7 +131,10 @@ struct MoviePosterView: View {
         self.movieID = movieID
     }
 
-    private var posterKey: String { "\(movieID ?? "")\n\(source)" }
+    private var posterKey: String {
+        guard let movieID, source.prefix(8).lowercased() == "https://" else { return "" }
+        return "\(movieID)\n\(source)"
+    }
 
     var body: some View {
         GeometryReader { proxy in

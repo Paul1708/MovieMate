@@ -32,7 +32,7 @@ actor OfflinePosterStore {
     }
 
     static func isCustomSource(_ source: String) -> Bool {
-        let value = source.lowercased().prefix(24)
+        let value = source.prefix(24).lowercased()
         return value.hasPrefix("data:image/") || value.hasPrefix("file://") || value.hasPrefix("content://")
     }
 
@@ -42,8 +42,9 @@ actor OfflinePosterStore {
     }
 
     static func remoteURL(for source: String) -> URL? {
-        guard let url = URL(string: source), url.scheme?.lowercased() == "https",
-              url.host != nil, url.user == nil, url.password == nil else { return nil }
+        guard source.prefix(8).lowercased() == "https://", source.utf8.count <= 4096,
+              let url = URL(string: source), let host = url.host, !host.isEmpty,
+              url.user == nil, url.password == nil else { return nil }
         return url
     }
 
