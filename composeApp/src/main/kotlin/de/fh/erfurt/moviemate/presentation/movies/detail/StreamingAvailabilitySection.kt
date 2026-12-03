@@ -222,7 +222,7 @@ internal fun StreamingAvailabilitySection(
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp),
                     ) {
                         Text(
-                            "View on TMDB ↗",
+                            "View on TMDB",
                             color = MovieMateColors.AccentLight,
                             style = MaterialTheme.typography.labelMedium,
                         )

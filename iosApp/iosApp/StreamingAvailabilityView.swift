@@ -152,7 +152,7 @@ struct StreamingAvailabilityView: View {
             Spacer(minLength: 8)
             if let urlString = current?.tmdbUrl, !urlString.isEmpty, let url = URL(string: urlString) {
                 Link(destination: url) {
-                    Label("View on TMDB", systemImage: "arrow.up.right")
+                    Text("View on TMDB")
                         .font(.caption.weight(.semibold))
                         .frame(minHeight: 44)
                 }
