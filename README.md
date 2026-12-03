@@ -61,6 +61,20 @@ Rather than sharing UI widgets across platforms, MovieMate delivers native platf
 
 ---
 
+## Offline posters
+
+MovieMate saves compact copies of fetched poster artwork on each device. An
+existing title's cover is downloaded when it is viewed online. In **Backup &
+sync → Offline posters**, choose **Download posters** to save them in bulk before
+going offline. Files stay in the app's local storage between restarts, subject
+to available storage, and are not included in exports or Google Drive sync.
+Library records still keep their original poster source. Your own covers
+continue to be included in backup and sync as before.
+
+If you upload your own cover, **Fetch** can update the other metadata without
+replacing it. To switch back, tap **Use fetched poster** after fetching and save
+the title. Offline poster downloads do not edit the title or its other fields.
+
 ## Architecture
 
 MovieMate separates native UI layers from a shared KMP business, storage, and synchronization core:
@@ -225,7 +239,7 @@ Set these repository secrets in GitHub under **Settings → Secrets and variable
 | `OMDB_API_KEY` | OMDb API key for distributed builds. The build embeds this key in the APK. |
 | `TMDB_READ_ACCESS_TOKEN` | TMDB bearer token for streaming availability. The build embeds it in the APK. |
 
-For v1.2.1 only, the first push to `main` that adds `docs/releases/v1.2.1.md` also triggers the Android release workflow. The workflow builds, tests, and signs the APK before creating and verifying the tag and publishing the release. Set the required Actions secrets before merging this release.
+For v1.3.0 only, the first push to `main` that adds `docs/releases/v1.3.0.md` also triggers the Android release workflow. The workflow builds, tests, and signs the APK before creating and verifying the tag and publishing the release. Set the required Actions secrets before merging this release.
 
 For each release, increase `versionCode` and set `versionName` in [composeApp/build.gradle.kts](composeApp/build.gradle.kts). Push a matching tag from the release commit. The workflow runs the Android unit tests, signs and verifies the APK, and publishes it as `MovieMate-android-<versionCode>.apk`.
 
