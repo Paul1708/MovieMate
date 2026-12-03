@@ -14,6 +14,7 @@ data class MovieDetailEditState(
     val totalSeasons: String = "",
     val description: String = "",
     val posterUrl: String? = null,
+    val fetchedPosterUrl: String? = null,
     val releaseYear: String = "",
     val categoryId: String = "",
     val runtimeMinutes: String = "",

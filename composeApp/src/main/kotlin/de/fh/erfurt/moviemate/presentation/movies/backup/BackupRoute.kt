@@ -20,6 +20,7 @@ import de.fh.erfurt.moviemate.app.di.AppContainer
 import de.fh.erfurt.moviemate.movies.presentation.backup.BackupUiState
 import de.fh.erfurt.moviemate.presentation.app.movieMateViewModelFactory
 import de.fh.erfurt.moviemate.presentation.app.throwIfCancellation
+import de.fh.erfurt.moviemate.presentation.movies.poster.OfflinePosterBackupCard
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
@@ -190,6 +191,12 @@ fun BackupRoute(
         state = state,
         onAction = viewModel::onAction,
         modifier = modifier,
+        offlinePosterContent = {
+            OfflinePosterBackupCard(
+                loadSources = { appContainer.getMoviesUseCase().mapNotNull { it.posterUrl } },
+                ioDispatcher = ioDispatcher,
+            )
+        },
     )
 }
 

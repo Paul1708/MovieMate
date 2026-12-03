@@ -47,6 +47,7 @@ internal fun MovieMatchDialog(
                         ) {
                             MovieDetailPoster(
                                 posterUrl = movie.posterUrl,
+                                persistRemote = false,
                                 modifier = Modifier.size(width = 42.dp, height = 62.dp),
                             )
                             Column {

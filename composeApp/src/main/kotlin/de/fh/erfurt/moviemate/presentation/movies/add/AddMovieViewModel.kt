@@ -1,6 +1,7 @@
 package de.fh.erfurt.moviemate.presentation.movies.add
 
 import androidx.lifecycle.ViewModel
+import de.fh.erfurt.moviemate.presentation.movies.poster.PosterSelection
 import androidx.lifecycle.viewModelScope
 import de.fh.erfurt.moviemate.movies.domain.model.category.Category
 import de.fh.erfurt.moviemate.movies.domain.model.category.CategoryDraft
@@ -56,7 +57,14 @@ class AddMovieViewModel(
             AddMovieAction.CancelClicked -> emitEffect(AddMovieEffect.NavigateBack)
             AddMovieAction.SaveClicked -> saveMovie()
             AddMovieAction.PosterClicked -> emitEffect(AddMovieEffect.PickPoster)
-            is AddMovieAction.PosterSelected -> updateState { copy(posterUrl = action.uri, errorMessage = null) }
+            is AddMovieAction.PosterSelected -> updateState {
+                val poster = PosterSelection(posterUrl, fetchedPosterUrl).chooseCustom(action.uri)
+                copy(posterUrl = poster.source, fetchedPosterUrl = poster.fetchedOption, errorMessage = null)
+            }
+            AddMovieAction.UseFetchedPoster -> updateState {
+                val poster = PosterSelection(posterUrl, fetchedPosterUrl).useFetched()
+                copy(posterUrl = poster.source, fetchedPosterUrl = poster.fetchedOption, errorMessage = null)
+            }
             AddMovieAction.FetchMovieDataClicked -> {
                 val state = _uiState.value
                 updateState { copy(errorMessage = null) }
@@ -78,18 +86,18 @@ class AddMovieViewModel(
             AddMovieAction.AddCategoryDismissed -> dismissAddCategoryDialog()
             is AddMovieAction.TitleChanged -> {
                 movieLookup.clear()
-                updateState { copy(title = action.value, linkedImdbId = null, errorMessage = null) }
+                updateState { copy(title = action.value, linkedImdbId = null, fetchedPosterUrl = null, errorMessage = null) }
             }
             is AddMovieAction.DescriptionChanged -> updateState { copy(description = action.value, errorMessage = null) }
             is AddMovieAction.CategoryChanged -> updateState { copy(categoryId = action.value, errorMessage = null) }
             is AddMovieAction.ReleaseYearChanged -> {
                 movieLookup.clear()
-                updateState { copy(releaseYear = action.value, linkedImdbId = null, errorMessage = null) }
+                updateState { copy(releaseYear = action.value, linkedImdbId = null, fetchedPosterUrl = null, errorMessage = null) }
             }
             is AddMovieAction.MediaTypeChanged -> {
                 if (_uiState.value.mediaType != action.value) {
                     movieLookup.clear()
-                    updateState { copy(mediaType = action.value, runtimeMinutes = "", totalSeasons = "", linkedImdbId = null, errorMessage = null) }
+                    updateState { copy(mediaType = action.value, runtimeMinutes = "", totalSeasons = "", linkedImdbId = null, fetchedPosterUrl = null, errorMessage = null) }
                 }
             }
             is AddMovieAction.TotalSeasonsChanged -> updateState { copy(totalSeasons = action.value, errorMessage = null) }
@@ -249,12 +257,14 @@ class AddMovieViewModel(
         val suggestedGenre = fetchedMovie.genres.firstOrNull()
         val shouldCreateCategory = categoryId.isBlank() && matchedCategory == null && suggestedGenre != null
 
+        val poster = PosterSelection(posterUrl, fetchedPosterUrl).afterLookup(fetchedMovie.posterUrl)
         return copy(
             title = fetchedMovie.title,
             linkedImdbId = imdbId,
             description = fetchedMovie.description.ifBlank { description },
             releaseYear = fetchedMovie.releaseYear?.toString() ?: releaseYear,
-            posterUrl = fetchedMovie.posterUrl ?: posterUrl,
+            posterUrl = poster.source,
+            fetchedPosterUrl = poster.fetchedOption,
             runtimeMinutes = fetchedMovie.runtimeMinutes?.toString() ?: runtimeMinutes,
             totalSeasons = fetchedMovie.totalSeasons?.toString() ?: totalSeasons,
             imdbRating = fetchedMovie.imdbRating?.toString() ?: imdbRating,

@@ -57,6 +57,11 @@ internal fun MovieDetailEditContent(
             posterUrl = editState.posterUrl,
             onClick = { onAction(MovieDetailAction.ImageClicked) }
         )
+        if (editState.fetchedPosterUrl != null) {
+            TextButton(onClick = { onAction(MovieDetailAction.UseFetchedPoster) }) {
+                Text("Use fetched poster", color = MovieMateColors.AccentLight)
+            }
+        }
 
         MediaTypeSelector(
             selected = editState.mediaType,

@@ -57,6 +57,7 @@ fun BackupScreen(
     state: BackupUiState,
     onAction: (BackupAction) -> Unit,
     modifier: Modifier = Modifier,
+    offlinePosterContent: @Composable () -> Unit = {},
 ) {
     MovieMateScreenBackground(modifier = modifier) {
         Column(
@@ -103,6 +104,8 @@ fun BackupScreen(
                 )
 
                 ManualBackupStatus(state = state)
+
+                offlinePosterContent()
 
                 BackupSectionTitle(text = "Credits")
                 Image(

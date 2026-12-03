@@ -57,7 +57,7 @@ fun MovieDetailScreen(
     val errorMessage = state.errorMessage
     val movie = state.movie
     val isEditMode = mode == MovieDetailMode.Edit
-    val hasUnsavedChanges = movie?.let { editState != MovieDetailEditState.from(it) } == true
+    val hasUnsavedChanges = movie?.let { editState.copy(fetchedPosterUrl = null) != MovieDetailEditState.from(it) } == true
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
 
     fun leaveEditMode() {
