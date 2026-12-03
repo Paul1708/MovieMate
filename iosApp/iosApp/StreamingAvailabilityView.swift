@@ -28,42 +28,97 @@ struct StreamingAvailabilityView: View {
             movieID: movie.id, imdbID: movie.imdbID, title: movie.title, year: movie.releaseYear,
             mediaType: movie.mediaType, region: region, refreshCount: refreshCount
         )
-        VStack(alignment: .leading, spacing: 9) {
-            MovieMateSectionTitle("Where to watch")
-            HStack {
-                Button(Self.regionLabel(region)) { choosingCountry = true }
+        let current = activeRegion == region ? response : nil
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 8) {
+                MovieMateSectionTitle("Where to watch")
                 Spacer()
-                Button("Refresh") { refreshCount += 1 }
-                    .disabled(isRefreshing || response?.status == "UNCONFIGURED")
+                Button {
+                    refreshCount += 1
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(MovieMateTheme.secondaryText)
+                .disabled(isRefreshing || current?.status == "UNCONFIGURED")
+                .opacity(isRefreshing || current?.status == "UNCONFIGURED" ? 0.45 : 1)
+                .accessibilityLabel("Refresh streaming availability")
             }
-            .font(.subheadline)
-            if isRefreshing { ProgressView().accessibilityLabel("Checking availability") }
-            if activeRegion == region, let response {
-                providerGroup("Subscription", response.subscription)
-                providerGroup("Rent", response.rent)
-                providerGroup("Buy", response.buy)
-                providerGroup("Free", response.free)
-                providerGroup("Free with ads", response.ads)
-                if let url = URL(string: response.tmdbUrl), !response.tmdbUrl.isEmpty {
-                    Link("View availability on TMDB", destination: url)
-                        .font(.subheadline)
+
+            Button {
+                choosingCountry = true
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "globe")
+                        .foregroundStyle(MovieMateTheme.secondaryText)
+                        .accessibilityHidden(true)
+                    Text(Self.regionLabel(region))
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(MovieMateTheme.secondaryText)
+                        .accessibilityHidden(true)
                 }
-                if response.checkedAtEpochMillis > 0 {
-                    let date = Date(timeIntervalSince1970: Double(response.checkedAtEpochMillis) / 1000)
-                    Text("Last checked: \(date.formatted(date: .abbreviated, time: .shortened))")
-                        .font(.caption)
-                }
-                if !failed, let status = statusMessage(response) {
-                    Text(status).font(.caption)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(MovieMateTheme.primaryText)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 44)
+                .background(MovieMateTheme.card, in: RoundedRectangle(cornerRadius: MovieMateTheme.controlRadius))
+                .overlay {
+                    RoundedRectangle(cornerRadius: MovieMateTheme.controlRadius).strokeBorder(MovieMateTheme.border)
                 }
             }
+            .buttonStyle(.plain)
+            .accessibilityHint("Choose your streaming country")
+
+            if isRefreshing {
+                ProgressView()
+                    .tint(MovieMateTheme.accentLight)
+                    .accessibilityLabel("Checking availability")
+            }
+
+            if let current, !current.providers.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(Array(current.providers.enumerated()), id: \.element.name) { index, provider in
+                        if index > 0 { Rectangle().fill(MovieMateTheme.border).frame(height: 1) }
+                        providerRow(provider)
+                    }
+                }
+            }
+
             if failed {
-                Text("Could not check availability. Check your connection or try again later.").font(.caption)
+                Text("Could not check availability. Check your connection or try again later.").font(.subheadline)
+            } else if let current, let status = statusMessage(current) {
+                Text(status).font(.subheadline)
             }
-            Text("Availability data: JustWatch via TMDB.").font(.caption)
+
+            if let current, !current.providers.isEmpty {
+                Rectangle().fill(MovieMateTheme.border).frame(height: 1)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                if let current, current.checkedAtEpochMillis > 0 {
+                    let date = Date(timeIntervalSince1970: Double(current.checkedAtEpochMillis) / 1000)
+                    Text("Checked \(date.formatted(date: .abbreviated, time: .shortened))")
+                }
+                Text("Availability: JustWatch via TMDB")
+            }
+            .font(.caption)
+
+            if let urlString = current?.tmdbUrl, !urlString.isEmpty, let url = URL(string: urlString) {
+                Link(destination: url) {
+                    Label("View on TMDB", systemImage: "arrow.up.right")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: 44)
+                }
+                .foregroundStyle(MovieMateTheme.accentLight)
+            }
         }
         .foregroundStyle(MovieMateTheme.secondaryText)
-        .padding(15)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .movieMateCard()
         .task(id: key) { await load(key) }
         .sheet(isPresented: $choosingCountry) {
@@ -112,13 +167,53 @@ struct StreamingAvailabilityView: View {
         }
     }
 
-    private func providerGroup(_ title: String, _ providers: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            if !providers.isEmpty {
-                Text(title).font(.subheadline.bold()).foregroundStyle(MovieMateTheme.primaryText)
-                Text(providers.joined(separator: ", ")).font(.subheadline)
+    private func providerRow(_ provider: StreamingProviderRow) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                providerName(provider.name)
+                    .fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 0)
+                accessBadges(provider.access)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                providerName(provider.name)
+                accessBadges(provider.access)
             }
         }
+        .padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func providerName(_ name: String) -> some View {
+        Text(name)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(MovieMateTheme.primaryText)
+    }
+
+    private func accessBadges(_ access: [StreamingAccess]) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 4) {
+                ForEach(access, id: \.name) { accessBadge($0) }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(access, id: \.name) { accessBadge($0) }
+            }
+        }
+    }
+
+    private func accessBadge(_ access: StreamingAccess) -> some View {
+        Text(access.label)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(access.isIncluded ? MovieMateTheme.accentLight : MovieMateTheme.secondaryText)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .background(access.isIncluded ? MovieMateTheme.accentContainer : MovieMateTheme.card,
+                        in: RoundedRectangle(cornerRadius: 6))
+            .overlay {
+                RoundedRectangle(cornerRadius: 6).strokeBorder(MovieMateTheme.border)
+            }
     }
 
     static func regionLabel(_ code: String) -> String {

@@ -85,6 +85,31 @@ class StreamingAvailabilityTest {
         }
     }
 
+    @Test
+    fun providerRowsCombineIdenticalRentAndBuyLists() {
+        val names = listOf("Amazon Video", "Apple TV", "Google Play Movies", "YouTube", "Rakuten TV", "Sky Store", "MagentaTV")
+        val rows = StreamingOffers(
+            subscription = listOf(" Apple TV "),
+            rent = names + " apple tv ",
+            buy = names,
+            ads = listOf("Watch Free", " "),
+        ).providerRows
+        assertEquals(8, rows.size)
+        assertEquals("Apple TV", rows.first().name)
+        assertEquals(
+            listOf(StreamingAccess.SUBSCRIPTION, StreamingAccess.RENT, StreamingAccess.BUY),
+            rows.first().access,
+        )
+        assertEquals(StreamingProviderRow("Watch Free", listOf(StreamingAccess.ADS)), rows[1])
+        assertEquals(
+            names.filterNot { it == "Apple TV" }.map { StreamingProviderRow(it, listOf(StreamingAccess.RENT, StreamingAccess.BUY)) },
+            rows.drop(2),
+        )
+        val exactScreenshotShape = StreamingOffers(rent = names, buy = names).providerRows
+        assertEquals(names, exactScreenshotShape.map { it.name })
+        assertTrue(exactScreenshotShape.all { it.access == listOf(StreamingAccess.RENT, StreamingAccess.BUY) })
+    }
+
     private fun movie() = Movie(
         id = "1", title = "The Matrix", description = "", releaseYear = 1999, categoryId = null,
         posterUrl = null, runtimeMinutes = null, comment = null, userRating = null, imdbRating = null,

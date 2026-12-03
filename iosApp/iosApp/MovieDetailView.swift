@@ -188,8 +188,6 @@ struct MovieDetailView: View {
                     detailSection(title: "My comment", text: movie.comment)
                 }
 
-                StreamingAvailabilityView(movie: movie)
-
                 if !movie.watchProviders.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         MovieMateSectionTitle("My saved providers")
@@ -208,6 +206,7 @@ struct MovieDetailView: View {
                         }
                     }
                 }
+                StreamingAvailabilityView(movie: movie)
             }
             .padding(.horizontal, MovieMateTheme.horizontalPadding)
             .padding(.bottom, 38)
