@@ -25,6 +25,7 @@ data class StreamingOffers(
     val free: List<String> = emptyList(),
     val ads: List<String> = emptyList(),
     val tmdbUrl: String? = null,
+    val logoPaths: Map<String, String>? = null,
 ) {
     /** Display one row per provider, retaining the original priority and spelling. */
     val providerRows: List<StreamingProviderRow>
@@ -45,7 +46,9 @@ data class StreamingOffers(
                     if (offer !in methods) methods += offer
                 }
             }
-            return grouped.values.map { (name, methods) -> StreamingProviderRow(name, methods.toList()) }
+            return grouped.values.map { (name, methods) ->
+                StreamingProviderRow(name, methods.toList(), providerLogoUrl(logoPaths?.get(name.lowercase())))
+            }
         }
 
     val hasOffers: Boolean
@@ -61,7 +64,15 @@ enum class StreamingAccess(val label: String, val isIncluded: Boolean = false) {
     BUY("Buy"),
 }
 
-data class StreamingProviderRow(val name: String, val access: List<StreamingAccess>)
+data class StreamingProviderRow(
+    val name: String,
+    val access: List<StreamingAccess>,
+    val logoUrl: String? = null,
+)
+
+private val LogoPath = Regex("/[a-zA-Z0-9_-]{1,120}[.](png|jpg|jpeg|webp)")
+private fun providerLogoUrl(path: String?): String? =
+    path?.takeIf(LogoPath::matches)?.let { "https://image.tmdb.org/t/p/w92$it" }
 
 data class StreamingResult(
     val offers: StreamingOffers? = null,
@@ -85,7 +96,8 @@ class StreamingAvailability internal constructor(
     fun cached(movie: Movie, region: String): StreamingResult {
         val record = cache.read(identity(movie), region)
         val age = record?.let { now() - it.checkedAt }
-        val fresh = age != null && age in 0 until freshnessMillis
+        // Old caches are still displayed offline, but refresh once to fill the new logo field.
+        val fresh = age != null && age in 0 until freshnessMillis && record?.offers?.logoPaths != null
         return StreamingResult(
             offers = record?.offers,
             checkedAtEpochMillis = record?.checkedAt ?: 0,
@@ -113,7 +125,8 @@ class StreamingAvailability internal constructor(
                 remote.find(imdbId, kind)?.also { cache.storeMapping(key, it) }
                     ?: return@withLock previous.copy(status = StreamingStatus.UNMATCHED)
             }
-            val offers = remote.offers(tmdbId, kind, region)
+            val loaded = remote.offers(tmdbId, kind, region)
+            val offers = if (loaded.logoPaths == null) loaded.copy(logoPaths = emptyMap()) else loaded
             val checkedAt = now()
             cache.write(key, region, CachedStreamingOffers(offers, checkedAt))
             StreamingResult(offers, checkedAt, StreamingStatus.READY)
@@ -216,6 +229,13 @@ internal class TmdbStreamingRemote(private val http: HttpClient, private val tok
             free = offers.free.providerNames(),
             ads = offers.ads.providerNames(),
             tmdbUrl = offers.link?.takeIf { it.startsWith("https://www.themoviedb.org/") },
+            logoPaths = buildMap {
+                for (provider in offers.subscription + offers.free + offers.ads + offers.rent + offers.buy) {
+                    val key = provider.name.trim().lowercase()
+                    val logo = provider.logoPath
+                    if (key.isNotEmpty() && logo != null && LogoPath.matches(logo) && key !in this) put(key, logo)
+                }
+            },
         )
     }
 
@@ -251,4 +271,7 @@ private data class RegionalOffers(
 )
 
 @Serializable
-private data class Provider(@SerialName("provider_name") val name: String)
+private data class Provider(
+    @SerialName("provider_name") val name: String,
+    @SerialName("logo_path") val logoPath: String? = null,
+)

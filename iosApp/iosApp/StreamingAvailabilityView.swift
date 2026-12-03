@@ -11,6 +11,8 @@ struct StreamingAvailabilityView: View {
     @State private var refreshCount = 0
     @State private var choosingCountry = false
     @State private var activeRegion = ""
+    @State private var expanded = false
+    private static let visibleProviderCount = 3
     @State private var appliedRefresh = 0
 
     private struct RefreshKey: Hashable {
@@ -29,49 +31,8 @@ struct StreamingAvailabilityView: View {
             mediaType: movie.mediaType, region: region, refreshCount: refreshCount
         )
         let current = activeRegion == region ? response : nil
-        VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 8) {
-                MovieMateSectionTitle("Where to watch")
-                Spacer()
-                Button {
-                    refreshCount += 1
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(MovieMateTheme.secondaryText)
-                .disabled(isRefreshing || current?.status == "UNCONFIGURED")
-                .opacity(isRefreshing || current?.status == "UNCONFIGURED" ? 0.45 : 1)
-                .accessibilityLabel("Refresh streaming availability")
-            }
-
-            Button {
-                choosingCountry = true
-            } label: {
-                HStack(spacing: 7) {
-                    Image(systemName: "globe")
-                        .foregroundStyle(MovieMateTheme.secondaryText)
-                        .accessibilityHidden(true)
-                    Text(Self.regionLabel(region))
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(MovieMateTheme.secondaryText)
-                        .accessibilityHidden(true)
-                }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(MovieMateTheme.primaryText)
-                .padding(.horizontal, 12)
-                .frame(minHeight: 44)
-                .background(MovieMateTheme.card, in: RoundedRectangle(cornerRadius: MovieMateTheme.controlRadius))
-                .overlay {
-                    RoundedRectangle(cornerRadius: MovieMateTheme.controlRadius).strokeBorder(MovieMateTheme.border)
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Choose your streaming country")
+        VStack(alignment: .leading, spacing: 8) {
+            header
 
             if isRefreshing {
                 ProgressView()
@@ -80,12 +41,7 @@ struct StreamingAvailabilityView: View {
             }
 
             if let current, !current.providers.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(Array(current.providers.enumerated()), id: \.element.name) { index, provider in
-                        if index > 0 { Rectangle().fill(MovieMateTheme.border).frame(height: 1) }
-                        providerRow(provider)
-                    }
-                }
+                providerList(current.providers)
             }
 
             if failed {
@@ -94,35 +50,114 @@ struct StreamingAvailabilityView: View {
                 Text(status).font(.subheadline)
             }
 
-            if let current, !current.providers.isEmpty {
-                Rectangle().fill(MovieMateTheme.border).frame(height: 1)
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                if let current, current.checkedAtEpochMillis > 0 {
-                    let date = Date(timeIntervalSince1970: Double(current.checkedAtEpochMillis) / 1000)
-                    Text("Checked \(date.formatted(date: .abbreviated, time: .shortened))")
-                }
-                Text("Availability: JustWatch via TMDB")
-            }
-            .font(.caption)
-
-            if let urlString = current?.tmdbUrl, !urlString.isEmpty, let url = URL(string: urlString) {
-                Link(destination: url) {
-                    Label("View on TMDB", systemImage: "arrow.up.right")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(minHeight: 44)
-                }
-                .foregroundStyle(MovieMateTheme.accentLight)
-            }
+            if let current, !current.providers.isEmpty { divider }
+            footer(current)
         }
         .foregroundStyle(MovieMateTheme.secondaryText)
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .movieMateCard()
+        .background(MovieMateTheme.card, in: RoundedRectangle(cornerRadius: MovieMateTheme.cardRadius))
+        .overlay {
+            RoundedRectangle(cornerRadius: MovieMateTheme.cardRadius).strokeBorder(MovieMateTheme.border)
+        }
         .task(id: key) { await load(key) }
         .sheet(isPresented: $choosingCountry) {
-            StreamingCountryPicker(selection: $region)
+            StreamingCountryPicker(
+                selection: $region,
+                onRefresh: isRefreshing || current?.status == "UNCONFIGURED" ? nil : {
+                    choosingCountry = false
+                    refreshCount += 1
+                }
+            )
+        }
+    }
+
+    private var divider: some View {
+        Rectangle().fill(MovieMateTheme.border).frame(height: 1)
+    }
+
+    private var header: some View {
+        HStack(spacing: 9) {
+            Image(systemName: "play.circle")
+                .font(.system(size: 23, weight: .regular))
+                .foregroundStyle(MovieMateTheme.accentLight)
+                .accessibilityHidden(true)
+            Text("Where to watch")
+                .font(.headline)
+                .foregroundStyle(MovieMateTheme.primaryText)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 4)
+            Button {
+                choosingCountry = true
+            } label: {
+                HStack(spacing: 6) {
+                    Text(region)
+                    Image(systemName: "chevron.down")
+                        .font(.caption2.weight(.semibold))
+                        .accessibilityHidden(true)
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(MovieMateTheme.primaryText)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Streaming country: " + Self.regionLabel(region))
+        }
+    }
+
+    private func providerList(_ providers: [StreamingProviderRow]) -> some View {
+        let visible = expanded ? providers : Array(providers.prefix(Self.visibleProviderCount))
+        let hidden = providers.count - Self.visibleProviderCount
+        return VStack(spacing: 0) {
+            ForEach(visible, id: \.name) { provider in
+                divider
+                providerRow(provider)
+            }
+            if hidden > 0 {
+                divider
+                Button {
+                    expanded.toggle()
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(expanded ? "Show fewer providers" : "More providers (\(hidden))")
+                        Spacer(minLength: 4)
+                        Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                            .font(.caption2.weight(.semibold))
+                            .accessibilityHidden(true)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(MovieMateTheme.primaryText)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+            }
+        }
+    }
+
+    private func footer(_ current: IosStreamingRecord?) -> some View {
+        HStack(spacing: 0) {
+            let timestamp = current.flatMap { record in
+                record.checkedAtEpochMillis > 0 ? Date(timeIntervalSince1970: Double(record.checkedAtEpochMillis) / 1000) : nil
+            }
+            Text(timestamp.map {
+                "Checked \($0.formatted(date: .abbreviated, time: .shortened)) · JustWatch / TMDB"
+            } ?? "JustWatch / TMDB")
+            .font(.caption2)
+            Spacer(minLength: 8)
+            if let urlString = current?.tmdbUrl, !urlString.isEmpty, let url = URL(string: urlString) {
+                Link(destination: url) {
+                    Label("View on TMDB", systemImage: "arrow.up.right")
+                        .font(.caption.weight(.semibold))
+                        .frame(minHeight: 44)
+                }
+                .foregroundStyle(MovieMateTheme.accentLight)
+            }
         }
     }
 
@@ -132,6 +167,7 @@ struct StreamingAvailabilityView: View {
         if activeRegion != key.region {
             response = nil
             activeRegion = key.region
+            expanded = false
         }
         defer {
             if !Task.isCancelled { isRefreshing = false }
@@ -168,22 +204,41 @@ struct StreamingAvailabilityView: View {
     }
 
     private func providerRow(_ provider: StreamingProviderRow) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
-                providerName(provider.name)
-                    .fixedSize(horizontal: true, vertical: false)
-                Spacer(minLength: 0)
-                accessBadges(provider.access)
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                providerName(provider.name)
-                accessBadges(provider.access)
+        HStack(spacing: 10) {
+            providerLogo(provider)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    providerName(provider.name)
+                        .fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 0)
+                    accessBadges(provider.access)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                VStack(alignment: .leading, spacing: 5) {
+                    providerName(provider.name)
+                    accessBadges(provider.access)
+                }
             }
         }
-        .padding(.vertical, 9)
+        .padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+
+    private func providerLogo(_ provider: StreamingProviderRow) -> some View {
+        let url = provider.logoUrl.flatMap(URL.init(string:))
+        return AsyncImage(url: url) { phase in
+            if let image = phase.image {
+                image.resizable().scaledToFit()
+            } else {
+                Text(String(provider.name.prefix(1)).uppercased())
+                    .font(.caption.weight(.semibold))
+            }
+        }
+        .frame(width: 32, height: 32)
+        .background(MovieMateTheme.card, in: RoundedRectangle(cornerRadius: 7))
+        .clipShape(RoundedRectangle(cornerRadius: 7))
+        .accessibilityHidden(true)
     }
 
     private func providerName(_ name: String) -> some View {
@@ -194,7 +249,7 @@ struct StreamingAvailabilityView: View {
 
     private func accessBadges(_ access: [StreamingAccess]) -> some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 4) {
+            HStack(spacing: 7) {
                 ForEach(access, id: \.name) { accessBadge($0) }
             }
             VStack(alignment: .leading, spacing: 4) {
@@ -223,6 +278,7 @@ struct StreamingAvailabilityView: View {
 
 private struct StreamingCountryPicker: View {
     @Binding var selection: String
+    let onRefresh: (() -> Void)?
     @State private var query = ""
     @Environment(\.dismiss) private var dismiss
 
@@ -253,7 +309,12 @@ private struct StreamingCountryPicker: View {
             }
             .searchable(text: $query)
             .navigationTitle("Streaming country")
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+                if let onRefresh {
+                    ToolbarItem(placement: .primaryAction) { Button("Refresh availability", action: onRefresh) }
+                }
+            }
         }
     }
 }
