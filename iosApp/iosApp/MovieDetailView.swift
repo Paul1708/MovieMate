@@ -86,7 +86,7 @@ struct MovieDetailView: View {
     private func readContent(movie: MovieItem) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack {
-                MoviePosterView(source: movie.posterURL, cornerRadius: MovieMateTheme.cardRadius)
+                MoviePosterView(source: movie.posterURL, cornerRadius: MovieMateTheme.cardRadius, movieID: movie.id)
                     .frame(width: 210, height: 315)
                     .overlay {
                         RoundedRectangle(cornerRadius: MovieMateTheme.cardRadius, style: .continuous)
@@ -247,7 +247,8 @@ struct MovieDetailView: View {
                 editor: $editor,
                 categories: store.categories,
                 isFetching: $isFetching,
-                onAddCategory: store.addCategory
+                onAddCategory: store.addCategory,
+                savedPoster: (movie.id, movie.posterURL)
             )
 
             MovieMatePrimaryButton(

@@ -48,6 +48,10 @@ jobs:
         with:
           distribution: jetbrains
           java-version: '21'
+      - name: Check offline poster behavior
+        run: |
+          swiftc -parse-as-library iosApp/iosApp/OfflinePosterStore.swift iosApp/tests/OfflinePosterChecks.swift -o "$RUNNER_TEMP/offline-poster-checks"
+          "$RUNNER_TEMP/offline-poster-checks"
       - run: >-
           xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp
           -configuration Debug -destination 'generic/platform=iOS Simulator'

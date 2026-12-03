@@ -122,6 +122,19 @@ struct MovieMateEmptyState: View {
 struct MoviePosterView: View {
     let source: String
     var cornerRadius: CGFloat = 10
+    var movieID: String? = nil
+    @State private var downloaded: (key: String, image: UIImage)? = nil
+
+    init(source: String, cornerRadius: CGFloat = 10, movieID: String? = nil) {
+        self.source = source
+        self.cornerRadius = cornerRadius
+        self.movieID = movieID
+    }
+
+    private var posterKey: String {
+        guard let movieID, source.prefix(8).lowercased() == "https://" else { return "" }
+        return "\(movieID)\n\(source)"
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -131,7 +144,12 @@ struct MoviePosterView: View {
                         .resizable()
                         .interpolation(.medium)
                         .scaledToFill()
-                } else if let url = remoteURL {
+                } else if let image = downloaded, image.key == posterKey {
+                    Image(uiImage: image.image)
+                        .resizable()
+                        .interpolation(.medium)
+                        .scaledToFill()
+                } else if let url = remoteURL, movieID == nil || OfflinePosterStore.remoteURL(for: source) == nil {
                     AsyncImage(url: url) { phase in
                         switch phase {
                         case .success(let image):
@@ -159,6 +177,20 @@ struct MoviePosterView: View {
         }
         .background(MovieMateTheme.posterPlaceholder)
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .task(id: posterKey) {
+            guard let movieID, let url = OfflinePosterStore.remoteURL(for: source) else { return }
+            let key = posterKey
+            let store = OfflinePosterStore.shared
+            if let cached = await store.cached(movieID: movieID, url: url) {
+                guard !Task.isCancelled else { return }
+                if let image = UIImage(data: cached.data) { downloaded = (key, image) }
+                if cached.isCurrent { return }
+            }
+            if let data = await store.prepare(movieID: movieID, url: url),
+               !Task.isCancelled, let image = UIImage(data: data) {
+                downloaded = (key, image)
+            }
+        }
     }
 
     private var decodedImage: UIImage? {
@@ -223,7 +255,7 @@ struct MovieCardView: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            MoviePosterView(source: movie.posterURL)
+            MoviePosterView(source: movie.posterURL, movieID: movie.id)
                 .frame(width: 96, height: 142)
                 .overlay {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)

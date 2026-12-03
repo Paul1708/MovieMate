@@ -9,10 +9,12 @@ struct MovieFormView: View {
     @Binding var isFetching: Bool
     let onAddCategory: (String, String) async throws -> CategoryItem?
     var suggestsCategory = false
+    var savedPoster: (movieID: String, source: String)? = nil
 
     @State private var selectedPoster: PhotosPickerItem?
     @State private var isAddingCategory = false
     @State private var posterError: String?
+    @State private var fetchedPosterURL: String?
     @State private var lookupRequest: LookupRequest?
     @State private var searchResults: MovieSearchResults?
     @State private var lookupError: String?
@@ -27,6 +29,19 @@ struct MovieFormView: View {
     var body: some View {
         VStack(spacing: 18) {
             posterPicker
+            if let fetchedPosterURL, OfflinePosterStore.isCustomSource(editor.posterURL) {
+                Button {
+                    editor.posterURL = fetchedPosterURL
+                    selectedPoster = nil
+                    self.fetchedPosterURL = nil
+                } label: {
+                    Label("Use fetched poster", systemImage: "photo")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(MovieMateTheme.accentLight)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Replaces the selected cover after you save.")
+            }
 
             VStack(spacing: 12) {
                 Picker("Type", selection: identityBinding(\.mediaType)) {
@@ -168,7 +183,10 @@ struct MovieFormView: View {
         Binding(
             get: { editor[keyPath: keyPath] },
             set: { newValue in
-                if editor[keyPath: keyPath] != newValue { editor.imdbID = "" }
+                if editor[keyPath: keyPath] != newValue {
+                    editor.imdbID = ""
+                    fetchedPosterURL = nil
+                }
                 editor[keyPath: keyPath] = newValue
             }
         )
@@ -178,6 +196,7 @@ struct MovieFormView: View {
         let title = editor.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !isFetching, !title.isEmpty else { return }
         lookupError = nil
+        fetchedPosterURL = nil
         isFetching = true
         lookupRequest = LookupRequest(title: title, year: editor.releaseYear, imdbID: imdbID, mediaType: editor.mediaType)
     }
@@ -218,7 +237,9 @@ struct MovieFormView: View {
             if !details.title.isEmpty { editor.title = details.title }
             if !details.description.isEmpty { editor.description = details.description }
             if !details.releaseYear.isEmpty { editor.releaseYear = details.releaseYear }
-            if !details.posterURL.isEmpty { editor.posterURL = details.posterURL }
+            let poster = OfflinePosterStore.afterMetadataFetch(current: editor.posterURL, fetched: details.posterURL)
+            editor.posterURL = poster.source
+            fetchedPosterURL = poster.alternative
             if request.mediaType == .series {
                 if !details.totalSeasons.isEmpty { editor.totalSeasons = details.totalSeasons }
             } else if !details.runtimeMinutes.isEmpty {
@@ -246,7 +267,11 @@ struct MovieFormView: View {
 
     private var posterPicker: some View {
         ZStack(alignment: .bottom) {
-            MoviePosterView(source: editor.posterURL, cornerRadius: MovieMateTheme.cardRadius)
+            MoviePosterView(
+                source: editor.posterURL,
+                cornerRadius: MovieMateTheme.cardRadius,
+                movieID: editor.posterURL == savedPoster?.source ? savedPoster?.movieID : nil
+            )
                 .frame(maxWidth: .infinity)
                 .frame(height: 220)
 
@@ -277,6 +302,7 @@ struct MovieFormView: View {
             if !editor.posterURL.isEmpty {
                 Button {
                     editor.posterURL = ""
+                    fetchedPosterURL = nil
                     selectedPoster = nil
                 } label: {
                     Image(systemName: "xmark")
@@ -414,12 +440,15 @@ struct MovieFormView: View {
             guard let data = try await item.loadTransferable(type: Data.self),
                   let image = UIImage(data: data),
                   let jpeg = image.movieMatePortableJPEG(maxDimension: 1400, quality: 0.82) else {
+                guard selectedPoster == item else { return }
                 posterError = "The selected image could not be loaded."
                 return
             }
+            guard selectedPoster == item else { return }
             editor.posterURL = "data:image/jpeg;base64,\(jpeg.base64EncodedString())"
             posterError = nil
         } catch {
+            guard selectedPoster == item else { return }
             posterError = "The selected image could not be loaded."
         }
     }
