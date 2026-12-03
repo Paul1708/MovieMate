@@ -12,6 +12,7 @@ sealed interface MovieDetailAction {
     data object CancelEditClicked : MovieDetailAction
     data object ImageClicked : MovieDetailAction
     data class PosterSelected(val uri: String) : MovieDetailAction
+    data object UseFetchedPoster : MovieDetailAction
     data object FetchMovieDataClicked : MovieDetailAction
     data class MovieMatchSelected(val imdbId: String) : MovieDetailAction
     data object MovieMatchesDismissed : MovieDetailAction

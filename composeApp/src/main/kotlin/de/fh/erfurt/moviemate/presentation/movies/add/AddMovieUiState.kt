@@ -15,6 +15,7 @@ data class AddMovieUiState(
     val totalSeasons: String = "",
     val description: String = "",
     val posterUrl: String? = null,
+    val fetchedPosterUrl: String? = null,
     val categoryId: String = "",
     val releaseYear: String = "",
     val runtimeMinutes: String = "",

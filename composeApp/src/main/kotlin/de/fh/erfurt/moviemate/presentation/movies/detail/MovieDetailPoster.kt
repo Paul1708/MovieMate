@@ -35,15 +35,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import de.fh.erfurt.moviemate.presentation.movies.poster.OfflinePosterStore
 import de.fh.erfurt.moviemate.presentation.movies.poster.decodePosterDataUri
+import de.fh.erfurt.moviemate.presentation.movies.poster.posterUri
 import de.fh.erfurt.moviemate.presentation.theme.MovieMateColors
 import de.fh.erfurt.moviemate.presentation.theme.MovieMateIcon
 import de.fh.erfurt.moviemate.presentation.theme.MovieMateIcons
 import de.fh.erfurt.moviemate.presentation.theme.MovieMateShapes
 import de.fh.erfurt.moviemate.presentation.theme.MovieMateSpacing
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.net.URL
 
 @Composable
 internal fun MovieDetailPosterStage(
@@ -129,13 +131,14 @@ fun MovieDetailPoster(
     onClick: (() -> Unit)? = null,
     showPlaceholderIcon: Boolean = false,
     contentScale: ContentScale = ContentScale.Crop,
+    persistRemote: Boolean = true,
 ) {
     val description = if (posterUrl.isNullOrBlank()) {
         "Poster placeholder"
     } else {
         "Poster"
     }
-    val bitmap = rememberPosterBitmap(posterUrl)
+    val bitmap = rememberPosterBitmap(posterUrl, persistRemote)
     val shape = RoundedCornerShape(MovieMateShapes.cardRadius)
 
     Box(
@@ -177,14 +180,14 @@ fun MovieDetailPoster(
 }
 
 @Composable
-private fun rememberPosterBitmap(posterUrl: String?): ImageBitmap? {
+private fun rememberPosterBitmap(posterUrl: String?, persistRemote: Boolean = true): ImageBitmap? {
     val context = LocalContext.current
     var posterBitmap by remember(context, posterUrl) { mutableStateOf<ImageBitmap?>(null) }
 
-    LaunchedEffect(context, posterUrl) {
+    LaunchedEffect(context, posterUrl, persistRemote) {
         if (posterUrl.isNullOrBlank()) return@LaunchedEffect
         posterBitmap = withContext(Dispatchers.IO) {
-            runCatching {
+            try {
                 when {
                     posterUrl.startsWith("data:image/") -> {
                         decodePosterDataUri(posterUrl)?.let { bytes ->
@@ -192,13 +195,8 @@ private fun rememberPosterBitmap(posterUrl: String?): ImageBitmap? {
                         }
                     }
 
-                    posterUrl.startsWith("http") -> {
-                        val connection = URL(posterUrl).openConnection().apply {
-                            connectTimeout = 5_000
-                            readTimeout = 5_000
-                        }
-                        connection.getInputStream().use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
-                    }
+                    posterUri(posterUrl) != null ->
+                        OfflinePosterStore.get(context).load(posterUrl, persist = persistRemote)?.asImageBitmap()
 
                     else -> {
                         context.contentResolver.openInputStream(Uri.parse(posterUrl))?.use {
@@ -206,7 +204,11 @@ private fun rememberPosterBitmap(posterUrl: String?): ImageBitmap? {
                         }
                     }
                 }
-            }.getOrNull()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
         }
     }
 

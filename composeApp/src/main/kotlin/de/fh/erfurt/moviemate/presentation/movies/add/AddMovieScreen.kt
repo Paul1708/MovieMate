@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -187,6 +188,11 @@ private fun AddMovieForm(
             posterUrl = state.posterUrl,
             onClick = { onAction(AddMovieAction.PosterClicked) }
         )
+        if (state.fetchedPosterUrl != null) {
+            TextButton(onClick = { onAction(AddMovieAction.UseFetchedPoster) }) {
+                Text("Use fetched poster", color = MovieMateColors.AccentLight)
+            }
+        }
 
         MediaTypeSelector(
             selected = state.mediaType,

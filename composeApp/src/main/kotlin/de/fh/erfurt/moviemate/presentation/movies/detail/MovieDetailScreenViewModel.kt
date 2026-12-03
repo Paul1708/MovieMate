@@ -1,6 +1,7 @@
 package de.fh.erfurt.moviemate.presentation.movies.detail
 
 import androidx.lifecycle.ViewModel
+import de.fh.erfurt.moviemate.presentation.movies.poster.PosterSelection
 import androidx.lifecycle.viewModelScope
 import de.fh.erfurt.moviemate.movies.domain.model.category.Category
 import de.fh.erfurt.moviemate.movies.domain.model.movie.Movie
@@ -52,12 +53,14 @@ class MovieDetailScreenViewModel(
         update = { lookup -> _uiState.update { it.copy(lookup = lookup) } },
         applyDetails = { imdbId, movie ->
             updateEditState {
+                val poster = PosterSelection(posterUrl, fetchedPosterUrl).afterLookup(movie.posterUrl)
                 copy(
                     title = movie.title.ifBlank { title },
                     imdbId = imdbId,
                     description = movie.description.ifBlank { description },
                     releaseYear = movie.releaseYear?.toString() ?: releaseYear,
-                    posterUrl = movie.posterUrl ?: posterUrl,
+                    posterUrl = poster.source,
+                    fetchedPosterUrl = poster.fetchedOption,
                     totalSeasons = movie.totalSeasons?.toString() ?: totalSeasons,
                     runtimeMinutes = movie.runtimeMinutes?.toString() ?: runtimeMinutes,
                     imdbRating = movie.imdbRating?.toString() ?: imdbRating,
@@ -74,7 +77,14 @@ class MovieDetailScreenViewModel(
             MovieDetailAction.SaveEditClicked -> saveEditState()
             MovieDetailAction.CancelEditClicked -> cancelEditMode()
             MovieDetailAction.ImageClicked -> emitEffect(MovieDetailScreenEffect.PickPoster)
-            is MovieDetailAction.PosterSelected -> updateEditState { copy(posterUrl = action.uri) }
+            is MovieDetailAction.PosterSelected -> updateEditState {
+                val poster = PosterSelection(posterUrl, fetchedPosterUrl).chooseCustom(action.uri)
+                copy(posterUrl = poster.source, fetchedPosterUrl = poster.fetchedOption)
+            }
+            MovieDetailAction.UseFetchedPoster -> updateEditState {
+                val poster = PosterSelection(posterUrl, fetchedPosterUrl).useFetched()
+                copy(posterUrl = poster.source, fetchedPosterUrl = poster.fetchedOption)
+            }
             MovieDetailAction.FetchMovieDataClicked -> {
                 val state = _uiState.value
                 if (state.mode == MovieDetailMode.Edit) {
@@ -96,18 +106,18 @@ class MovieDetailScreenViewModel(
             }
             is MovieDetailAction.TitleChanged -> {
                 movieLookup.clear()
-                updateEditState { copy(title = action.value, imdbId = null) }
+                updateEditState { copy(title = action.value, imdbId = null, fetchedPosterUrl = null) }
             }
             is MovieDetailAction.DescriptionChanged -> updateEditState { copy(description = action.value) }
             is MovieDetailAction.ReleaseYearChanged -> {
                 movieLookup.clear()
-                updateEditState { copy(releaseYear = action.value, imdbId = null) }
+                updateEditState { copy(releaseYear = action.value, imdbId = null, fetchedPosterUrl = null) }
             }
             is MovieDetailAction.CategoryChanged -> updateEditState { copy(categoryId = action.value) }
             is MovieDetailAction.MediaTypeChanged -> {
                 if (_uiState.value.editState.mediaType != action.value) {
                     movieLookup.clear()
-                    updateEditState { copy(mediaType = action.value, runtimeMinutes = "", totalSeasons = "", imdbId = null) }
+                    updateEditState { copy(mediaType = action.value, runtimeMinutes = "", totalSeasons = "", imdbId = null, fetchedPosterUrl = null) }
                 }
             }
             is MovieDetailAction.TotalSeasonsChanged -> updateEditState { copy(totalSeasons = action.value) }

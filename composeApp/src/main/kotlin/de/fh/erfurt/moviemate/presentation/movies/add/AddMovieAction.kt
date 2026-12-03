@@ -10,6 +10,7 @@ sealed interface AddMovieAction {
     data object SaveClicked : AddMovieAction
     data object PosterClicked : AddMovieAction
     data class PosterSelected(val uri: String) : AddMovieAction
+    data object UseFetchedPoster : AddMovieAction
 
     /** Fetches movie metadata for the current title from the configured provider. */
     data object FetchMovieDataClicked : AddMovieAction
