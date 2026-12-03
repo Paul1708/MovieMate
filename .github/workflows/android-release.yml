@@ -66,6 +66,9 @@ jobs:
 
       - uses: actions/setup-java@v5
         if: steps.release.outputs.tag != ''
+        env:
+          # The JetBrains installer reads this environment variable for its release API.
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           distribution: jetbrains
           java-version: '21'
