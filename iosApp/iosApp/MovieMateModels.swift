@@ -74,6 +74,7 @@ struct MovieItem: Identifiable, Hashable {
     let userRating: String
     let imdbRating: String
     let watchProviders: [String]
+    let imdbID: String
     let updatedAtEpochMillis: Int64
 
     init(record: IosMovieRecord) {
@@ -91,6 +92,7 @@ struct MovieItem: Identifiable, Hashable {
         userRating = record.userRating
         imdbRating = record.imdbRating
         watchProviders = record.watchProviders
+        imdbID = record.imdbId
         updatedAtEpochMillis = record.updatedAtEpochMillis
     }
 
@@ -132,6 +134,7 @@ struct MovieEditorState: Equatable {
     var isWatched = false
     var comment = ""
     var watchProviders: [String] = []
+    var imdbID = ""
     var watchProviderInput = ""
 
     init() {}
@@ -150,6 +153,7 @@ struct MovieEditorState: Equatable {
         isWatched = movie.isWatched
         comment = movie.comment
         watchProviders = movie.watchProviders
+        imdbID = movie.imdbID
     }
 
     var canSave: Bool {

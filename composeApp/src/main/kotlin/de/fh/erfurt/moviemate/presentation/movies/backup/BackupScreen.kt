@@ -1,6 +1,7 @@
 package de.fh.erfurt.moviemate.presentation.movies.backup
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,12 +32,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import de.fh.erfurt.moviemate.R
 import de.fh.erfurt.moviemate.movies.presentation.backup.BackupAccountState
 import de.fh.erfurt.moviemate.movies.presentation.backup.BackupUiState
 import de.fh.erfurt.moviemate.presentation.components.MovieMateScreenBackground
@@ -100,6 +103,18 @@ fun BackupScreen(
                 )
 
                 ManualBackupStatus(state = state)
+
+                BackupSectionTitle(text = "Credits")
+                Image(
+                    painter = painterResource(R.drawable.tmdb_attribution),
+                    contentDescription = "The Movie Database",
+                    modifier = Modifier.width(92.dp),
+                )
+                Text(
+                    "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MovieMateColors.PrimaryText,
+                )
             }
         }
     }

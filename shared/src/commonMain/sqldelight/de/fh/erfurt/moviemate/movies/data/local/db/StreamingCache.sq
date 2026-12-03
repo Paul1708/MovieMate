@@ -1,0 +1,24 @@
+CREATE TABLE streamingOffers (
+    identity TEXT NOT NULL,
+    region TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    checkedAt INTEGER NOT NULL,
+    PRIMARY KEY (identity, region)
+);
+
+CREATE TABLE streamingMapping (
+    identity TEXT NOT NULL PRIMARY KEY,
+    tmdbId INTEGER NOT NULL
+);
+
+cachedStreamingOffers:
+SELECT payload, checkedAt FROM streamingOffers WHERE identity = ? AND region = ?;
+
+saveStreamingOffers:
+INSERT OR REPLACE INTO streamingOffers VALUES (?, ?, ?, ?);
+
+streamingTmdbId:
+SELECT tmdbId FROM streamingMapping WHERE identity = ?;
+
+saveStreamingTmdbId:
+INSERT OR REPLACE INTO streamingMapping VALUES (?, ?);

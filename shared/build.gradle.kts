@@ -54,9 +54,18 @@ abstract class GenerateSecretsTask : DefaultTask() {
         )
         packageDirectory.mkdirs()
 
-        val escapedApiKey = omdbApiKey
+        val tmdbToken = System.getenv("TMDB_READ_ACCESS_TOKEN")
+            ?.trim()
+            ?.takeIf(String::isNotBlank)
+            ?: localProperties.getProperty("TMDB_READ_ACCESS_TOKEN")?.trim().orEmpty()
+
+        // Kotlin source is generated locally and must never be committed.
+        fun escape(value: String) = value
             .replace("\\", "\\\\")
             .replace("\"", "\\\"")
+            .replace("$", "\\$")
+        val escapedApiKey = escape(omdbApiKey)
+        val escapedTmdbToken = escape(tmdbToken)
 
         packageDirectory.resolve("Secrets.kt").writeText(
             """
@@ -64,6 +73,7 @@ abstract class GenerateSecretsTask : DefaultTask() {
 
             internal object Secrets {
                 const val OMDB_API_KEY: String = "$escapedApiKey"
+                const val TMDB_READ_ACCESS_TOKEN: String = "$escapedTmdbToken"
             }
             """.trimIndent()
         )

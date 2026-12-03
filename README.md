@@ -54,6 +54,7 @@ Rather than sharing UI widgets across platforms, MovieMate delivers native platf
 - **OMDb Metadata Lookup & Match Picker**: Search the OMDb catalog by title (and optional release year) to review matching candidates in a disambiguation dialog, then fetch full plot summaries, runtime, IMDb rating, genre mapping, and poster artwork by IMDb ID.
 - **Custom Categories & Vector Icon Catalog**: Create and organize custom categories with bundled genre icons (Material Symbols vector drawables on Android and SF Symbols on iOS). Deleting a category keeps its movies intact and safely clears the category reference.
 - **Rich Movie Details & Portable Posters**: Store personal ratings (1–10) alongside IMDb scores, personal notes/comments, manual streaming/watch provider chips, and custom poster images encoded as compressed JPEG Base64 data URIs (including automatic migration of legacy Android `content://` poster URIs).
+- **Where to Watch:** Open a movie or series to check regional subscription, rental, purchase, and free availability from JustWatch via TMDB. Change the country on the detail page (default: Germany). Results stay on this device for 24 hours before the next detail visit refreshes them; use **Refresh** to check sooner. Previously checked results remain visible offline, and manually saved providers stay separate.
 - **Offline-First SQLite Persistence**: Powered by SQLDelight with versioned schema migrations (`1.sqm`), monotonic mutation timestamps, and deletion tombstones so every action works offline.
 - **Multi-Device Google Drive Sync**: Privately synchronizes libraries across Android and iOS devices through Google Drive's hidden `appDataFolder` using per-device snapshots (`moviemate-sync-v1-<deviceId>.json`), canonical Drive `permissionId` account binding, deterministic conflict resolution (`SyncSnapshotMerger`), debounced sync on local changes, and periodic foreground refreshes.
 - **Portable JSON Backup & Restore**: Export your full library and categories to JSON and restore via ID-based upsert on any client without requiring a cloud account.
@@ -175,6 +176,18 @@ sdk.dir=C:/Users/your-user/AppData/Local/Android/Sdk
 
 Alternatively, supply `OMDB_API_KEY` via an environment variable during Gradle builds. `shared/build.gradle.kts` generates `Secrets.kt` at build time and fails fast if the key is missing.
 
+### Streaming availability setup (optional)
+
+1. In your [TMDB account API settings](https://www.themoviedb.org/settings/api), obtain an **API Read Access Token** (the v4 bearer token, not the short v3 API key).
+2. Add `TMDB_READ_ACCESS_TOKEN=your_token_here` to the ignored root `local.properties`, or supply it as a build environment variable. Rebuild Android or iOS. Never commit or paste the token into an issue.
+3. For an Android release, add the same value as a repository Actions secret named `TMDB_READ_ACCESS_TOKEN` before pushing the version tag. The workflow requires it to prevent publishing an Android build with the feature disabled.
+
+Both mobile builds call TMDB directly, so anyone with the distributed app can recover its build-time token. Never share a token used for other apps or publish one whose exposure is unacceptable. Check the [TMDB usage and attribution terms](https://developer.themoviedb.org/docs/faq) for your intended distribution; a future server-side integration can prevent shipping the token.
+
+Where to Watch only makes requests on a title detail page when needed or on manual refresh. For titles from older builds without an IMDb ID, MovieMate tries a unique exact title and year match in OMDb; if it cannot match, open **Edit title** and use the metadata lookup to link it. Internet access is needed for new checks. Provider offers vary by country and are not directly linked to streaming apps.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming-availability data is provided by JustWatch via TMDB. The TMDB logo used in Credits is a third-party mark and does not fall under this repository's GPL license.
+
 ### 2. Google Drive Sync Setup (Optional)
 
 The app works completely offline without Google Cloud credentials. To enable cross-device sync via Google Drive's private `appDataFolder`:
@@ -209,7 +222,10 @@ Set these repository secrets in GitHub under **Settings → Secrets and variable
 | `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
 | `ANDROID_KEY_ALIAS` | Signing key alias |
 | `ANDROID_KEY_PASSWORD` | Signing key password |
-| `OMDB_API_KEY` | OMDb API key for distributed builds. The existing build embeds this key in the APK. |
+| `OMDB_API_KEY` | OMDb API key for distributed builds. The build embeds this key in the APK. |
+| `TMDB_READ_ACCESS_TOKEN` | TMDB bearer token for streaming availability. The build embeds it in the APK. |
+
+For v1.2.0 only, the first push to `main` that adds `docs/releases/v1.2.0.md` also triggers the Android release workflow. The workflow builds, tests, and signs the APK before creating and verifying the tag and publishing the release. Set the required Actions secrets before merging this release.
 
 For each release, increase `versionCode` and set `versionName` in [composeApp/build.gradle.kts](composeApp/build.gradle.kts). Push a matching tag from the release commit. The workflow runs the Android unit tests, signs and verifies the APK, and publishes it as `MovieMate-android-<versionCode>.apk`.
 

@@ -66,6 +66,7 @@ final class MovieMateStore: ObservableObject {
 
     func saveMovie(_ state: MovieEditorState, movieID: String? = nil) async throws {
         let form = IosMovieForm(
+            imdbId: state.imdbID,
             title: state.title,
             description: state.description,
             categoryId: state.categoryID,
@@ -136,6 +137,12 @@ final class MovieMateStore: ObservableObject {
     func fetchMovieData(imdbID: String, mediaType: MediaType) async throws -> FetchedMovieData? {
         guard let record = try await api.fetchMovieData(imdbId: imdbID, mediaType: mediaType.rawValue) else { return nil }
         return FetchedMovieData(record: record)
+    }
+
+    func streamingAvailability(
+        movieID: String, region: String, cachedOnly: Bool, force: Bool
+    ) async throws -> IosStreamingRecord {
+        try await api.streamingAvailability(movieId: movieID, region: region, cachedOnly: cachedOnly, force: force)
     }
 
     func exportBackup() async throws -> String {

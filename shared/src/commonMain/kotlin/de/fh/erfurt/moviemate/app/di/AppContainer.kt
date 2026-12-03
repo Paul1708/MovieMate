@@ -1,5 +1,6 @@
 package de.fh.erfurt.moviemate.app.di
 
+import de.fh.erfurt.moviemate.movies.streaming.StreamingAvailability
 import de.fh.erfurt.moviemate.movies.domain.repository.category.CategoryRepository
 import de.fh.erfurt.moviemate.movies.domain.repository.movie.MovieMetadataRepository
 import de.fh.erfurt.moviemate.movies.domain.repository.movie.MovieRepository
@@ -31,6 +32,7 @@ class AppContainer(
     movieMetadataRepository: MovieMetadataRepository,
     cloudSyncRepository: CloudSyncRepository,
     dataChangeNotifier: DataChangeNotifier,
+    val streamingAvailability: StreamingAvailability? = null,
 ) {
     // Categories layer
     val getCategoriesUseCase = GetCategoriesUseCase(categoryRepository)

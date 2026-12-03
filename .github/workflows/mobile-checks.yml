@@ -1,0 +1,48 @@
+name: Mobile checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/mobile-checks.yml'
+      - 'composeApp/**'
+      - 'iosApp/**'
+      - 'shared/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  OMDB_API_KEY: unit-test-placeholder
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: jetbrains
+          java-version: '21'
+      - run: ./gradlew --no-configuration-cache :shared:jvmTest :composeApp:testDebugUnitTest :composeApp:assembleDebug
+
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: jetbrains
+          java-version: '21'
+      - run: >-
+          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp
+          -configuration Debug -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO build

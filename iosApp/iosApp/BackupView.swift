@@ -64,6 +64,16 @@ struct BackupView: View {
                             .font(.caption)
                             .foregroundStyle(MovieMateTheme.mutedText)
                             .padding(.top, 4)
+
+                        MovieMateSectionTitle("Credits")
+                        Image("TmdbLogo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 92)
+                            .accessibilityLabel("The Movie Database")
+                        Text("This product uses the TMDB API but is not endorsed or certified by TMDB.")
+                            .font(.caption)
+                            .foregroundStyle(MovieMateTheme.secondaryText)
                     }
                     .padding(.bottom, 34)
                 }

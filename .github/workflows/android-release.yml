@@ -2,6 +2,9 @@ name: Android release
 
 on:
   push:
+    branches: [main]
+    paths:
+      - 'docs/releases/v1.2.0.md'
     tags:
       - 'v*'
 
@@ -24,31 +27,69 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Validate release tag
+      - name: Select release tag
+        id: release
+        env:
+          BEFORE: ${{ github.event.before }}
         run: |
-          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          automatic=false
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="$GITHUB_REF_NAME"
+          elif [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            # One-time bootstrap: only an addition of these exact notes can release 1.2.0.
+            tag=v1.2.0
+            notes="docs/releases/$tag.md"
+            if [[ ! -f "$notes" ]]; then
+              echo "Release notes are absent; skipping automatic release."
+              exit 0
+            fi
+            if [[ ! "$BEFORE" =~ ^[0-9a-f]{40}$ || "$BEFORE" == 0000000000000000000000000000000000000000 ]]; then
+              echo "::error::Cannot verify that the release notes were first added by this push."
+              exit 1
+            fi
+            git fetch --no-tags --depth=1 origin "$BEFORE"
+            if git cat-file -e "FETCH_HEAD:$notes" 2>/dev/null; then
+              echo "Release notes already existed on main; skipping automatic release."
+              exit 0
+            fi
+            automatic=true
+          else
+            echo "::error::A release must come from a version tag or the one-time main trigger."
+            exit 1
+          fi
+          if [[ ! "$tag" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]; then
             echo "::error::Expected a release tag such as v1.1.0."
             exit 1
           fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "automatic=$automatic" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v5
+        if: steps.release.outputs.tag != ''
         with:
           distribution: jetbrains
           java-version: '21'
 
       - name: Check Android SDK packages
+        if: steps.release.outputs.tag != ''
         run: |
           test -f "$ANDROID_HOME/platforms/android-36/android.jar"
           test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
 
       - name: Build and test Android app
+        if: steps.release.outputs.tag != ''
         env:
           OMDB_API_KEY: ${{ secrets.OMDB_API_KEY }}
-        run: ./gradlew --no-configuration-cache :composeApp:testDebugUnitTest :composeApp:assembleRelease
+          TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
+        run: |
+          : "${TMDB_READ_ACCESS_TOKEN:?Add the TMDB_READ_ACCESS_TOKEN repository secret before publishing}"
+          ./gradlew --no-configuration-cache :shared:jvmTest :composeApp:testDebugUnitTest :composeApp:assembleRelease
 
       - name: Sign and verify release APK
+        if: steps.release.outputs.tag != ''
         id: apk
         env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -64,7 +105,7 @@ jobs:
           version_name=$(jq -er '.elements[0].versionName' "$metadata")
           version_code=$(jq -er '.elements[0].versionCode' "$metadata")
           unsigned_apk="$release_dir/$(jq -er '.elements[0].outputFile' "$metadata")"
-          if [[ "v$version_name" != "$GITHUB_REF_NAME" || ! "$version_code" =~ ^[1-9][0-9]*$ ]]; then
+          if [[ "v$version_name" != "$RELEASE_TAG" || ! "$version_code" =~ ^[1-9][0-9]*$ ]]; then
             echo "::error::The tag must match Android versionName, and versionCode must be positive."
             exit 1
           fi
@@ -86,12 +127,41 @@ jobs:
           echo "version_code=$version_code" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub release
+        if: steps.release.outputs.tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
           APK_PATH: ${{ steps.apk.outputs.path }}
           VERSION_CODE: ${{ steps.apk.outputs.version_code }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          AUTOMATIC_RELEASE: ${{ steps.release.outputs.automatic }}
         run: |
-          tag="$GITHUB_REF_NAME"
+          tag="$RELEASE_TAG"
+          target_sha=$(git rev-parse 'HEAD^{commit}')
+          if [[ "$AUTOMATIC_RELEASE" == true && "$target_sha" != "$GITHUB_SHA" ]]; then
+            echo "::error::The checked-out commit does not match the main push."
+            exit 1
+          fi
+
+          remote_tag_sha() {
+            local refs peeled
+            refs=$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}") || return
+            peeled=$(awk -v wanted="refs/tags/$tag^{}" '$2 == wanted { print $1 }' <<< "$refs")
+            if [[ -n "$peeled" ]]; then
+              echo "$peeled"
+            else
+              awk 'NR == 1 { print $1 }' <<< "$refs"
+            fi
+          }
+
+          existing_tag_sha=$(remote_tag_sha)
+          if [[ -n "$existing_tag_sha" && "$existing_tag_sha" != "$target_sha" ]]; then
+            echo "::error::The existing tag $tag points to a different commit."
+            exit 1
+          fi
+          if [[ -z "$existing_tag_sha" && "$AUTOMATIC_RELEASE" != true ]]; then
+            echo "::error::The pushed tag $tag could not be verified."
+            exit 1
+          fi
           if release=$(gh release view "$tag" --json isDraft,assets 2>/dev/null); then
             if [[ "$(jq -r '.isDraft' <<< "$release")" == false ]]; then
               if jq -e --arg name "${APK_PATH##*/}" '.assets | any(.name == $name and .state == "uploaded")' <<< "$release" > /dev/null; then
@@ -114,8 +184,22 @@ jobs:
             exit 1
           fi
 
+          if [[ -z "$existing_tag_sha" ]]; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="refs/tags/$tag" -f sha="$target_sha" > /dev/null
+            if [[ "$(remote_tag_sha)" != "$target_sha" ]]; then
+              echo "::error::Could not verify the newly created tag $tag on this commit."
+              exit 1
+            fi
+          fi
+
           if [[ -z "$release" ]]; then
-            gh release create "$tag" --verify-tag --draft --title "MovieMate ${tag#v}" --generate-notes
+            notes="docs/releases/$tag.md"
+            if [[ -f "$notes" ]]; then
+              gh release create "$tag" --verify-tag --draft --title "MovieMate ${tag#v}" --notes-file "$notes"
+            else
+              gh release create "$tag" --verify-tag --draft --title "MovieMate ${tag#v}" --generate-notes
+            fi
           fi
           gh release upload "$tag" "$APK_PATH" --clobber
           gh release edit "$tag" --verify-tag --draft=false --latest

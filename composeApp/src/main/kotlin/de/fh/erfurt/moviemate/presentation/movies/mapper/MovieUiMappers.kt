@@ -68,6 +68,7 @@ fun Movie.toDetailUiModel(
         userRating = userRating,
         imdbRating = imdbRating,
         watchProviders = watchProviders.orEmpty(),
-        updatedAtLabel = updatedAtLabel
+        updatedAtLabel = updatedAtLabel,
+        imdbId = externalIds?.get("imdb"),
     )
 }

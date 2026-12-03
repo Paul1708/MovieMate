@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import de.fh.erfurt.moviemate.movies.presentation.detail.MovieDetailUiState
+import de.fh.erfurt.moviemate.movies.presentation.detail.MovieDetailUiModel
 import de.fh.erfurt.moviemate.presentation.components.MovieMateScreenBackground
 import de.fh.erfurt.moviemate.presentation.components.ScreenEmptyState
 import de.fh.erfurt.moviemate.presentation.components.ScreenErrorState
@@ -51,6 +52,7 @@ fun MovieDetailScreen(
     modifier: Modifier = Modifier,
     isSaving: Boolean = false,
     lookup: MovieLookupState = MovieLookupState(),
+    streamingContent: @Composable (MovieDetailUiModel) -> Unit = {},
 ) {
     val errorMessage = state.errorMessage
     val movie = state.movie
@@ -141,6 +143,7 @@ fun MovieDetailScreen(
                 )
                 MovieDetailReadContent(
                     movie = movie,
+                    streamingContent = { streamingContent(movie) },
                     onAction = onAction,
                     modifier = Modifier
                         .weight(1f)
