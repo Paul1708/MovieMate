@@ -46,7 +46,13 @@ final class MovieMateStore: ObservableObject {
         do {
             let snapshot = try await api.loadLibrary()
             guard generation == refreshGeneration else { return }
-            movies = snapshot.movies.map(MovieItem.init(record:))
+            let items = snapshot.movies.map(MovieItem.init(record:))
+            let sources = items.reduce(into: [String: URL]()) { posters, movie in
+                posters[movie.id] = OfflinePosterStore.remoteURL(for: movie.posterURL)
+            }
+            await OfflinePosterStore.shared.reconcile(active: sources)
+            guard generation == refreshGeneration else { return }
+            movies = items
             categories = snapshot.categories.map(CategoryItem.init(record:))
             errorMessage = nil
         } catch {
@@ -82,12 +88,17 @@ final class MovieMateStore: ObservableObject {
             totalSeasons: state.totalSeasons
         )
 
+        let saved: IosMovieRecord
         if let movieID {
-            _ = try await api.updateMovie(movieId: movieID, form: form)
+            saved = try await api.updateMovie(movieId: movieID, form: form)
         } else {
-            _ = try await api.addMovie(form: form)
+            saved = try await api.addMovie(form: form)
         }
         await refresh(showLoading: false)
+        if let url = OfflinePosterStore.remoteURL(for: saved.posterUrl) {
+            let id = saved.id
+            Task { _ = await OfflinePosterStore.shared.prepare(movieID: id, url: url) }
+        }
         await syncAfterLocalChange()
     }
 

@@ -11,6 +11,9 @@ struct BackupView: View {
     @State private var isWorkingWithFile = false
     @State private var fileStatus: String?
     @State private var fileStatusIsError = false
+    @State private var posterDownload: Task<Void, Never>?
+    @State private var posterProgress: (done: Int, total: Int)?
+    @State private var posterStatus: String?
 
     var body: some View {
         ZStack {
@@ -22,6 +25,34 @@ struct BackupView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         GoogleDriveSyncCard()
+
+                        MovieMateSectionTitle("Offline posters").padding(.top, 6)
+                        backupActionCard(
+                            title: "Download posters",
+                            subtitle: "Keep online covers on this device for offline viewing.",
+                            symbol: "arrow.down.to.line"
+                        ) {
+                            startPosterDownload()
+                        }
+                        .disabled(posterDownload != nil)
+                        if let progress = posterProgress {
+                            VStack(alignment: .leading, spacing: 8) {
+                                ProgressView(value: Double(progress.done), total: Double(progress.total))
+                                    .tint(MovieMateTheme.accentLight)
+                                HStack {
+                                    Text("\(progress.done) of \(progress.total) checked")
+                                    Spacer()
+                                    Button("Cancel") { posterDownload?.cancel() }
+                                        .foregroundStyle(MovieMateTheme.accentLight)
+                                }
+                                .font(.caption)
+                            }
+                            .foregroundStyle(MovieMateTheme.secondaryText)
+                        } else if let posterStatus {
+                            Text(posterStatus)
+                                .font(.caption)
+                                .foregroundStyle(MovieMateTheme.secondaryText)
+                        }
 
                         MovieMateSectionTitle("Manual backup")
                             .padding(.top, 6)
@@ -81,6 +112,7 @@ struct BackupView: View {
             .padding(.horizontal, MovieMateTheme.horizontalPadding)
             .padding(.top, 10)
         }
+        .onDisappear { posterDownload?.cancel() }
         .fileImporter(
             isPresented: $isImporting,
             allowedContentTypes: [.json],
@@ -275,6 +307,40 @@ struct BackupView: View {
         }
         .buttonStyle(.plain)
         .disabled(isWorkingWithFile)
+    }
+
+    private func startPosterDownload() {
+        guard posterDownload == nil else { return }
+        let targets = store.movies.compactMap { movie in
+            OfflinePosterStore.remoteURL(for: movie.posterURL).map { (id: movie.id, url: $0) }
+        }
+        guard !targets.isEmpty else {
+            posterStatus = "No online posters to download."
+            return
+        }
+        posterStatus = nil
+        posterProgress = (0, targets.count)
+        posterDownload = Task {
+            let storage = OfflinePosterStore.shared
+            var saved = 0
+            var checked = 0
+            for target in targets {
+                guard !Task.isCancelled else { break }
+                _ = await storage.prepare(movieID: target.id, url: target.url)
+                if await storage.cached(movieID: target.id, url: target.url)?.isCurrent == true { saved += 1 }
+                checked += 1
+                posterProgress = (checked, targets.count)
+            }
+            if Task.isCancelled {
+                posterStatus = "Stopped. \(saved) of \(targets.count) posters saved offline."
+            } else if saved == targets.count {
+                posterStatus = "\(saved) posters ready offline."
+            } else {
+                posterStatus = "\(saved) of \(targets.count) posters ready offline. Check your connection or available storage and try again."
+            }
+            posterProgress = nil
+            posterDownload = nil
+        }
     }
 
     private func prepareExport() async {
