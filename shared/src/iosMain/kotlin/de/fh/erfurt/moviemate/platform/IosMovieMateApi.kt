@@ -5,6 +5,7 @@ import de.fh.erfurt.moviemate.movies.domain.model.category.CategoryDraft
 import de.fh.erfurt.moviemate.movies.domain.model.movie.MediaType
 import de.fh.erfurt.moviemate.movies.domain.model.movie.Movie
 import de.fh.erfurt.moviemate.movies.domain.model.movie.MovieDraft
+import de.fh.erfurt.moviemate.movies.streaming.StreamingProviderRow
 import de.fh.erfurt.moviemate.movies.streaming.StreamingResult
 import de.fh.erfurt.moviemate.movies.streaming.StreamingStatus
 import platform.Foundation.NSDate
@@ -309,11 +310,7 @@ private fun currentTimeMillis(): Long = (NSDate().timeIntervalSince1970() * 1_00
 data class IosStreamingRecord(
     val status: String,
     val checkedAtEpochMillis: Long,
-    val subscription: List<String>,
-    val rent: List<String>,
-    val buy: List<String>,
-    val free: List<String>,
-    val ads: List<String>,
+    val providers: List<StreamingProviderRow>,
     val tmdbUrl: String,
     val hasOffers: Boolean,
 )
@@ -321,11 +318,7 @@ data class IosStreamingRecord(
 private fun StreamingResult.toIosRecord() = IosStreamingRecord(
     status = status.name,
     checkedAtEpochMillis = checkedAtEpochMillis,
-    subscription = offers?.subscription.orEmpty(),
-    rent = offers?.rent.orEmpty(),
-    buy = offers?.buy.orEmpty(),
-    free = offers?.free.orEmpty(),
-    ads = offers?.ads.orEmpty(),
+    providers = offers?.providerRows.orEmpty(),
     tmdbUrl = offers?.tmdbUrl.orEmpty(),
     hasOffers = offers?.hasOffers == true,
 )

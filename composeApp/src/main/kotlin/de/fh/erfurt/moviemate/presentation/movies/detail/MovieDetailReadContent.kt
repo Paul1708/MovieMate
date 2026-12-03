@@ -78,10 +78,10 @@ internal fun MovieDetailReadContent(
         movie.comment?.takeIf { it.isNotBlank() }?.let {
             MovieDetailSection(title = "Comment", body = it)
         }
-        streamingContent()
         if (movie.watchProviders.isNotEmpty()) {
             WatchProviderReadSection(providers = movie.watchProviders)
         }
+        streamingContent()
     }
 }
 

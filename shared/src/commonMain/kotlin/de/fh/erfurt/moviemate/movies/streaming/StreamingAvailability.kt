@@ -26,10 +26,42 @@ data class StreamingOffers(
     val ads: List<String> = emptyList(),
     val tmdbUrl: String? = null,
 ) {
+    /** Display one row per provider, retaining the original priority and spelling. */
+    val providerRows: List<StreamingProviderRow>
+        get() {
+            val groups = listOf(
+                StreamingAccess.SUBSCRIPTION to subscription,
+                StreamingAccess.FREE to free,
+                StreamingAccess.ADS to ads,
+                StreamingAccess.RENT to rent,
+                StreamingAccess.BUY to buy,
+            )
+            val grouped = linkedMapOf<String, Pair<String, MutableList<StreamingAccess>>>()
+            for ((offer, providers) in groups) {
+                for (rawName in providers) {
+                    val name = rawName.trim()
+                    if (name.isEmpty()) continue
+                    val (_, methods) = grouped.getOrPut(name.lowercase()) { name to mutableListOf() }
+                    if (offer !in methods) methods += offer
+                }
+            }
+            return grouped.values.map { (name, methods) -> StreamingProviderRow(name, methods.toList()) }
+        }
+
     val hasOffers: Boolean
         get() = subscription.isNotEmpty() || rent.isNotEmpty() || buy.isNotEmpty() ||
             free.isNotEmpty() || ads.isNotEmpty()
 }
+
+enum class StreamingAccess(val label: String, val isIncluded: Boolean = false) {
+    SUBSCRIPTION("In subscription", true),
+    FREE("Free", true),
+    ADS("Free with ads", true),
+    RENT("Rent"),
+    BUY("Buy"),
+}
+
+data class StreamingProviderRow(val name: String, val access: List<StreamingAccess>)
 
 data class StreamingResult(
     val offers: StreamingOffers? = null,

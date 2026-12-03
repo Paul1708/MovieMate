@@ -225,7 +225,7 @@ Set these repository secrets in GitHub under **Settings → Secrets and variable
 | `OMDB_API_KEY` | OMDb API key for distributed builds. The build embeds this key in the APK. |
 | `TMDB_READ_ACCESS_TOKEN` | TMDB bearer token for streaming availability. The build embeds it in the APK. |
 
-For v1.2.0 only, the first push to `main` that adds `docs/releases/v1.2.0.md` also triggers the Android release workflow. The workflow builds, tests, and signs the APK before creating and verifying the tag and publishing the release. Set the required Actions secrets before merging this release.
+For v1.2.1 only, the first push to `main` that adds `docs/releases/v1.2.1.md` also triggers the Android release workflow. The workflow builds, tests, and signs the APK before creating and verifying the tag and publishing the release. Set the required Actions secrets before merging this release.
 
 For each release, increase `versionCode` and set `versionName` in [composeApp/build.gradle.kts](composeApp/build.gradle.kts). Push a matching tag from the release commit. The workflow runs the Android unit tests, signs and verifies the APK, and publishes it as `MovieMate-android-<versionCode>.apk`.
 
