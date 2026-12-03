@@ -19,6 +19,7 @@ data class AddMovieUiState(
     val releaseYear: String = "",
     val runtimeMinutes: String = "",
     val userRating: String = "",
+    val linkedImdbId: String? = null,
     val imdbRating: String = "",
     val isWatched: Boolean = false,
     val watchProviders: List<String> = emptyList(),

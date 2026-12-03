@@ -108,6 +108,7 @@ fun MovieDetailRoute(
         modifier = modifier,
         isSaving = state.isSaving,
         lookup = state.lookup,
+        streamingContent = { StreamingAvailabilitySection(appContainer, it, ioDispatcher) },
     )
 }
 

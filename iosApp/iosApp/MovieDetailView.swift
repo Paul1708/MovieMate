@@ -188,9 +188,11 @@ struct MovieDetailView: View {
                     detailSection(title: "My comment", text: movie.comment)
                 }
 
+                StreamingAvailabilityView(movie: movie)
+
                 if !movie.watchProviders.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
-                        MovieMateSectionTitle("Watch providers")
+                        MovieMateSectionTitle("My saved providers")
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
                                 ForEach(movie.watchProviders, id: \.self) { provider in

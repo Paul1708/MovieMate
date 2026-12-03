@@ -27,4 +27,5 @@ data class MovieDetailUiModel(
     val imdbRating: Double? = null,
     val watchProviders: List<String> = emptyList(),
     val updatedAtLabel: String,
+    val imdbId: String? = null,
 )

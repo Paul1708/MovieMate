@@ -1,0 +1,12 @@
+CREATE TABLE streamingOffers (
+    identity TEXT NOT NULL,
+    region TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    checkedAt INTEGER NOT NULL,
+    PRIMARY KEY (identity, region)
+);
+
+CREATE TABLE streamingMapping (
+    identity TEXT NOT NULL PRIMARY KEY,
+    tmdbId INTEGER NOT NULL
+);

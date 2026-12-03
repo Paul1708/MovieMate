@@ -22,7 +22,8 @@ data class MovieDetailEditState(
     val userRating: String = "",
     val imdbRating: String = "",
     val watchProviders: List<String> = emptyList(),
-    val watchProviderInput: String = ""
+    val watchProviderInput: String = "",
+    val imdbId: String? = null,
 ) {
     companion object {
         fun from(movie: MovieDetailUiModel): MovieDetailEditState {
@@ -39,7 +40,8 @@ data class MovieDetailEditState(
                 comment = movie.comment.orEmpty(),
                 userRating = movie.userRating?.toString().orEmpty(),
                 imdbRating = movie.imdbRating?.toString().orEmpty(),
-                watchProviders = movie.watchProviders
+                watchProviders = movie.watchProviders,
+                imdbId = movie.imdbId,
             )
         }
     }
@@ -66,7 +68,8 @@ data class MovieDetailEditState(
             comment = comment.trim().ifBlank { null },
             userRating = userRating.trim().toIntOrNull()?.coerceIn(0, 10),
             imdbRating = imdbRating.trim().toDoubleOrNull()?.coerceIn(0.0, 10.0),
-            watchProviders = normalizedWatchProviders()
+            watchProviders = normalizedWatchProviders(),
+            imdbId = imdbId,
         )
     }
 

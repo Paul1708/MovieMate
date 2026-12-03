@@ -23,7 +23,7 @@ internal class MovieLookup(
     private val dispatcher: CoroutineDispatcher,
     private val metadata: FetchMovieDataUseCase,
     private val update: (MovieLookupState) -> Unit,
-    private val applyDetails: (FetchedMovieData) -> Unit,
+    private val applyDetails: (String, FetchedMovieData) -> Unit,
 ) {
     private var job: Job? = null
 
@@ -67,7 +67,7 @@ internal class MovieLookup(
         if (details == null) {
             update(MovieLookupState(error = "No details found for this title."))
         } else {
-            applyDetails(details)
+            applyDetails(imdbId, details)
             update(MovieLookupState())
         }
     }

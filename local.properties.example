@@ -2,6 +2,9 @@
 
 OMDB_API_KEY=your_api_key
 
+# Optional. Enables streaming availability in development builds.
+# TMDB_READ_ACCESS_TOKEN=your_tmdb_api_read_access_token
+
 # Use exactly one SDK path for your operating system:
 # macOS:
 # sdk.dir=/Users/your-user/Library/Android/sdk

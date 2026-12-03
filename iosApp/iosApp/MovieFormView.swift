@@ -29,7 +29,7 @@ struct MovieFormView: View {
             posterPicker
 
             VStack(spacing: 12) {
-                Picker("Type", selection: $editor.mediaType) {
+                Picker("Type", selection: identityBinding(\.mediaType)) {
                     ForEach(MediaType.allCases) { type in
                         Text(type.title).tag(type)
                     }
@@ -38,7 +38,7 @@ struct MovieFormView: View {
 
                 HStack(alignment: .bottom, spacing: 10) {
                     labeledField("Title *") {
-                        TextField("Title", text: $editor.title)
+                        TextField("Title", text: identityBinding(\.title))
                             .textInputAutocapitalization(.words)
                             .movieMateInput()
                     }
@@ -75,7 +75,7 @@ struct MovieFormView: View {
 
                 HStack(spacing: 12) {
                     labeledField("Year") {
-                        TextField("2026", text: $editor.releaseYear)
+                        TextField("2026", text: identityBinding(\.releaseYear))
                             .keyboardType(.numberPad)
                             .movieMateInput()
                     }
@@ -164,6 +164,16 @@ struct MovieFormView: View {
         }
     }
 
+    private func identityBinding<Value: Equatable>(_ keyPath: WritableKeyPath<MovieEditorState, Value>) -> Binding<Value> {
+        Binding(
+            get: { editor[keyPath: keyPath] },
+            set: { newValue in
+                if editor[keyPath: keyPath] != newValue { editor.imdbID = "" }
+                editor[keyPath: keyPath] = newValue
+            }
+        )
+    }
+
     private func startLookup(imdbID: String? = nil) {
         let title = editor.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !isFetching, !title.isEmpty else { return }
@@ -215,6 +225,7 @@ struct MovieFormView: View {
                 editor.runtimeMinutes = details.runtimeMinutes
             }
             if !details.imdbRating.isEmpty { editor.imdbRating = details.imdbRating }
+            editor.imdbID = imdbID
 
             if suggestsCategory, editor.categoryID.isEmpty,
                let match = categories.first(where: { category in

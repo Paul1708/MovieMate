@@ -4,6 +4,7 @@ import app.cash.sqldelight.driver.native.NativeSqliteDriver
 import de.fh.erfurt.moviemate.app.di.AppContainer
 import de.fh.erfurt.moviemate.app.di.SharedModuleFactory
 import de.fh.erfurt.moviemate.config.Secrets
+import de.fh.erfurt.moviemate.movies.streaming.StreamingAvailability
 import de.fh.erfurt.moviemate.movies.data.local.datasource.SqlDelightCategoryLocalDataSource
 import de.fh.erfurt.moviemate.movies.data.local.datasource.SqlDelightMovieLocalDataSource
 import de.fh.erfurt.moviemate.movies.data.local.db.MovieMateDatabase
@@ -74,6 +75,10 @@ class IosAppContainerFactory {
             categoryRepository = categoryRepository,
             movieMetadataRepository = movieMetadataRepository,
             cloudSyncRepository = cloudSyncRepository,
+            streamingAvailability = StreamingAvailability.create(
+                database, sharedHttpClient, Secrets.TMDB_READ_ACCESS_TOKEN, movieMetadataRepository,
+                now = { (NSDate().timeIntervalSince1970() * MillisPerSecond).toLong() },
+            ),
             dataChangeNotifier = dataChangeNotifier,
         )
     }

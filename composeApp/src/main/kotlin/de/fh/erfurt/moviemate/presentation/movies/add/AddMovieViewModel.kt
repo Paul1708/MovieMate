@@ -47,7 +47,7 @@ class AddMovieViewModel(
     private val movieLookup = MovieLookup(
         viewModelScope, ioDispatcher, fetchMovieDataUseCase,
         update = { lookup -> updateState { copy(lookup = lookup) } },
-        applyDetails = { movie -> updateState { withFetchedMovieData(movie) } },
+        applyDetails = { imdbId, movie -> updateState { withFetchedMovieData(imdbId, movie) } },
     )
 
     fun onAction(action: AddMovieAction) {
@@ -78,18 +78,18 @@ class AddMovieViewModel(
             AddMovieAction.AddCategoryDismissed -> dismissAddCategoryDialog()
             is AddMovieAction.TitleChanged -> {
                 movieLookup.clear()
-                updateState { copy(title = action.value, errorMessage = null) }
+                updateState { copy(title = action.value, linkedImdbId = null, errorMessage = null) }
             }
             is AddMovieAction.DescriptionChanged -> updateState { copy(description = action.value, errorMessage = null) }
             is AddMovieAction.CategoryChanged -> updateState { copy(categoryId = action.value, errorMessage = null) }
             is AddMovieAction.ReleaseYearChanged -> {
                 movieLookup.clear()
-                updateState { copy(releaseYear = action.value, errorMessage = null) }
+                updateState { copy(releaseYear = action.value, linkedImdbId = null, errorMessage = null) }
             }
             is AddMovieAction.MediaTypeChanged -> {
                 if (_uiState.value.mediaType != action.value) {
                     movieLookup.clear()
-                    updateState { copy(mediaType = action.value, runtimeMinutes = "", totalSeasons = "", errorMessage = null) }
+                    updateState { copy(mediaType = action.value, runtimeMinutes = "", totalSeasons = "", linkedImdbId = null, errorMessage = null) }
                 }
             }
             is AddMovieAction.TotalSeasonsChanged -> updateState { copy(totalSeasons = action.value, errorMessage = null) }
@@ -239,7 +239,7 @@ class AddMovieViewModel(
         }
     }
 
-    private fun AddMovieUiState.withFetchedMovieData(fetchedMovie: FetchedMovieData): AddMovieUiState {
+    private fun AddMovieUiState.withFetchedMovieData(imdbId: String, fetchedMovie: FetchedMovieData): AddMovieUiState {
         val matchedCategory = fetchedMovie.genres
             .asSequence()
             .mapNotNull { genre ->
@@ -251,6 +251,7 @@ class AddMovieViewModel(
 
         return copy(
             title = fetchedMovie.title,
+            linkedImdbId = imdbId,
             description = fetchedMovie.description.ifBlank { description },
             releaseYear = fetchedMovie.releaseYear?.toString() ?: releaseYear,
             posterUrl = fetchedMovie.posterUrl ?: posterUrl,
@@ -285,7 +286,7 @@ class AddMovieViewModel(
                 comment = comment.trim().ifBlank { null },
                 userRating = userRating.parseOptionalInt("User rating"),
                 imdbRating = imdbRating.parseOptionalDouble("IMDb rating"),
-                externalIds = null,
+                externalIds = linkedImdbId?.let { mapOf("imdb" to it) },
                 watchProviders = watchProviders.ifEmpty { null },
                 updatedAtEpochMillis = System.currentTimeMillis(),
             )

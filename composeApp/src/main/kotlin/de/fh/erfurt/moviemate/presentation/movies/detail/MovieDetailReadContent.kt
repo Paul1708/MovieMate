@@ -33,7 +33,8 @@ import de.fh.erfurt.moviemate.presentation.theme.MovieMateSpacing
 internal fun MovieDetailReadContent(
     movie: MovieDetailUiModel,
     onAction: (MovieDetailAction) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    streamingContent: @Composable () -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -77,6 +78,7 @@ internal fun MovieDetailReadContent(
         movie.comment?.takeIf { it.isNotBlank() }?.let {
             MovieDetailSection(title = "Comment", body = it)
         }
+        streamingContent()
         if (movie.watchProviders.isNotEmpty()) {
             WatchProviderReadSection(providers = movie.watchProviders)
         }

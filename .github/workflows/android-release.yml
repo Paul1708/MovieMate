@@ -44,7 +44,10 @@ jobs:
       - name: Build and test Android app
         env:
           OMDB_API_KEY: ${{ secrets.OMDB_API_KEY }}
-        run: ./gradlew --no-configuration-cache :composeApp:testDebugUnitTest :composeApp:assembleRelease
+          TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
+        run: |
+          : "${TMDB_READ_ACCESS_TOKEN:?Add the TMDB_READ_ACCESS_TOKEN repository secret before publishing}"
+          ./gradlew --no-configuration-cache :shared:jvmTest :composeApp:testDebugUnitTest :composeApp:assembleRelease
 
       - name: Sign and verify release APK
         id: apk
@@ -115,7 +118,12 @@ jobs:
           fi
 
           if [[ -z "$release" ]]; then
-            gh release create "$tag" --verify-tag --draft --title "MovieMate ${tag#v}" --generate-notes
+            notes="docs/releases/$tag.md"
+            if [[ -f "$notes" ]]; then
+              gh release create "$tag" --verify-tag --draft --title "MovieMate ${tag#v}" --notes-file "$notes"
+            else
+              gh release create "$tag" --verify-tag --draft --title "MovieMate ${tag#v}" --generate-notes
+            fi
           fi
           gh release upload "$tag" "$APK_PATH" --clobber
           gh release edit "$tag" --verify-tag --draft=false --latest

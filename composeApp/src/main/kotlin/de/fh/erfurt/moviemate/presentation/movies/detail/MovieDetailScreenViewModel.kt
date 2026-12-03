@@ -50,10 +50,11 @@ class MovieDetailScreenViewModel(
     private val movieLookup = MovieLookup(
         viewModelScope, ioDispatcher, fetchMovieDataUseCase,
         update = { lookup -> _uiState.update { it.copy(lookup = lookup) } },
-        applyDetails = { movie ->
+        applyDetails = { imdbId, movie ->
             updateEditState {
                 copy(
                     title = movie.title.ifBlank { title },
+                    imdbId = imdbId,
                     description = movie.description.ifBlank { description },
                     releaseYear = movie.releaseYear?.toString() ?: releaseYear,
                     posterUrl = movie.posterUrl ?: posterUrl,
@@ -95,18 +96,18 @@ class MovieDetailScreenViewModel(
             }
             is MovieDetailAction.TitleChanged -> {
                 movieLookup.clear()
-                updateEditState { copy(title = action.value) }
+                updateEditState { copy(title = action.value, imdbId = null) }
             }
             is MovieDetailAction.DescriptionChanged -> updateEditState { copy(description = action.value) }
             is MovieDetailAction.ReleaseYearChanged -> {
                 movieLookup.clear()
-                updateEditState { copy(releaseYear = action.value) }
+                updateEditState { copy(releaseYear = action.value, imdbId = null) }
             }
             is MovieDetailAction.CategoryChanged -> updateEditState { copy(categoryId = action.value) }
             is MovieDetailAction.MediaTypeChanged -> {
                 if (_uiState.value.editState.mediaType != action.value) {
                     movieLookup.clear()
-                    updateEditState { copy(mediaType = action.value, runtimeMinutes = "", totalSeasons = "") }
+                    updateEditState { copy(mediaType = action.value, runtimeMinutes = "", totalSeasons = "", imdbId = null) }
                 }
             }
             is MovieDetailAction.TotalSeasonsChanged -> updateEditState { copy(totalSeasons = action.value) }
@@ -297,6 +298,8 @@ private fun MovieDetailUiModel.toDomainModel(originalMovie: Movie): Movie {
         userRating = userRating,
         imdbRating = imdbRating,
         watchProviders = watchProviders,
+        externalIds = (originalMovie.externalIds.orEmpty() - "imdb" +
+            (imdbId?.let { mapOf("imdb" to it) } ?: emptyMap())).ifEmpty { null },
         updatedAtEpochMillis = System.currentTimeMillis(),
     )
 }
