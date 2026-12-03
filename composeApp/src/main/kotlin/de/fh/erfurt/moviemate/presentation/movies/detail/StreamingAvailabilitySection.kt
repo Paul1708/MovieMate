@@ -20,10 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -122,7 +119,7 @@ internal fun StreamingAvailabilitySection(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(MovieMateShapes.cardRadius),
-        color = MovieMateColors.CardBackgroundElevated,
+        color = MovieMateColors.CardBackground,
         contentColor = MovieMateColors.PrimaryText,
         border = BorderStroke(1.dp, MovieMateColors.CardBorder),
     ) {
@@ -133,8 +130,8 @@ internal fun StreamingAvailabilitySection(
             ) {
                 MovieMateIcon(
                     MovieMateIcons.streamingPlay,
-                    tint = MovieMateColors.SecondaryText,
-                    modifier = Modifier.size(24.dp),
+                    tint = MovieMateColors.AccentLight,
+                    modifier = Modifier.size(26.dp),
                 )
                 Text(
                     "Where to watch",
@@ -142,20 +139,14 @@ internal fun StreamingAvailabilitySection(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
-                OutlinedButton(
+                TextButton(
                     onClick = { chooseCountry = true },
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MovieMateColors.SoftControl,
-                        contentColor = MovieMateColors.PrimaryText,
-                    ),
-                    border = BorderStroke(1.dp, MovieMateColors.SoftControlBorder),
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp),
                     modifier = Modifier.semantics {
                         contentDescription = "Streaming country: " + regionLabel(region)
                     },
                 ) {
-                    Text(region, style = MaterialTheme.typography.labelLarge)
+                    Text(region, style = MaterialTheme.typography.labelLarge, color = MovieMateColors.PrimaryText)
                     MovieMateIcon(
                         MovieMateIcons.chevronRight,
                         tint = MovieMateColors.SecondaryText,
@@ -183,18 +174,20 @@ internal fun StreamingAvailabilitySection(
                         HorizontalDivider(color = MovieMateColors.Divider)
                         TextButton(
                             onClick = { expanded = !expanded },
-                            modifier = Modifier.semantics {
+                            modifier = Modifier.fillMaxWidth().semantics {
                                 stateDescription = if (expanded) "Expanded" else "Collapsed"
                             },
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp),
                         ) {
                             Text(
                                 if (expanded) "Show fewer providers" else "More providers ($hidden)",
-                                color = MovieMateColors.SecondaryText,
+                                color = MovieMateColors.PrimaryText,
+                                modifier = Modifier.weight(1f),
                             )
                             MovieMateIcon(
                                 MovieMateIcons.chevronRight,
                                 tint = MovieMateColors.SecondaryText,
-                                modifier = Modifier.padding(start = 2.dp).size(14.dp)
+                                modifier = Modifier.padding(end = 4.dp).size(16.dp)
                                     .rotate(if (expanded) -90f else 90f),
                             )
                         }
@@ -216,28 +209,23 @@ internal fun StreamingAvailabilitySection(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f).padding(vertical = 5.dp)) {
-                    result?.checkedAtEpochMillis?.takeIf { it > 0 }?.let { checkedAt ->
-                        StreamingMetadata(
-                            "Updated " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-                                .format(Date(checkedAt))
-                        )
-                    }
-                    StreamingMetadata("JustWatch via TMDB")
+                val checked = result?.checkedAtEpochMillis?.takeIf { it > 0 }?.let {
+                    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it))
                 }
-                val canRefresh = !refreshing && result?.status != StreamingStatus.UNCONFIGURED
-                IconButton(onClick = { refreshRequest++ }, enabled = canRefresh) {
-                    MovieMateIcon(
-                        MovieMateIcons.refresh,
-                        tint = if (canRefresh) MovieMateColors.SecondaryText else MovieMateColors.MutedText,
-                        modifier = Modifier.size(17.dp),
-                        contentDescription = "Refresh streaming availability",
-                    )
-                }
+                StreamingMetadata(
+                    text = checked?.let { "Checked $it · JustWatch / TMDB" } ?: "JustWatch / TMDB",
+                    modifier = Modifier.weight(1f).padding(vertical = 9.dp),
+                )
                 offers?.tmdbUrl?.let { url ->
-                    TextButton(onClick = { uriHandler.openUri(url) }) {
-                        Text("View on TMDB ↗", color = MovieMateColors.AccentLight,
-                            style = MaterialTheme.typography.labelMedium)
+                    TextButton(
+                        onClick = { uriHandler.openUri(url) },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp),
+                    ) {
+                        Text(
+                            "View on TMDB ↗",
+                            color = MovieMateColors.AccentLight,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
                     }
                 }
             }
@@ -247,6 +235,12 @@ internal fun StreamingAvailabilitySection(
     if (chooseCountry) {
         CountryPicker(
             onDismiss = { chooseCountry = false },
+            onRefresh = if (!refreshing && result?.status != StreamingStatus.UNCONFIGURED) {
+                {
+                    chooseCountry = false
+                    refreshRequest++
+                }
+            } else null,
             onSelect = {
                 preferences.edit().putString("region", it).apply()
                 region = it
@@ -260,7 +254,7 @@ internal fun StreamingAvailabilitySection(
 @Composable
 private fun ProviderRow(provider: StreamingProviderRow) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp).semantics(mergeDescendants = true) {},
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -273,7 +267,7 @@ private fun ProviderRow(provider: StreamingProviderRow) {
         )
         FlowRow(
             modifier = Modifier.widthIn(max = 144.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+            horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.End),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             provider.access.forEach { AccessBadge(it) }
@@ -323,7 +317,7 @@ private fun ProviderLogo(provider: StreamingProviderRow) {
 private fun AccessBadge(access: StreamingAccess) {
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = if (access.isIncluded) MovieMateColors.AccentContainer else MovieMateColors.CardBackgroundElevated,
+        color = if (access.isIncluded) MovieMateColors.AccentContainer else MovieMateColors.CardBackground,
         contentColor = if (access.isIncluded) MovieMateColors.AccentLight else MovieMateColors.SecondaryText,
         border = BorderStroke(1.dp, if (access.isIncluded) MovieMateColors.AccentDark else MovieMateColors.SoftControlBorder),
     ) {
@@ -337,17 +331,17 @@ private fun AccessBadge(access: StreamingAccess) {
 }
 
 @Composable
-private fun StreamingMetadata(text: String) {
+private fun StreamingMetadata(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
-        modifier = Modifier.padding(top = 5.dp),
+        modifier = modifier,
         style = MaterialTheme.typography.labelSmall,
         color = MovieMateColors.SecondaryText,
     )
 }
 
 @Composable
-private fun CountryPicker(onDismiss: () -> Unit, onSelect: (String) -> Unit) {
+private fun CountryPicker(onDismiss: () -> Unit, onRefresh: (() -> Unit)?, onSelect: (String) -> Unit) {
     var search by remember { mutableStateOf("") }
     val countries = remember { Locale.getISOCountries().sortedBy(::regionLabel) }
     AlertDialog(
@@ -371,6 +365,9 @@ private fun CountryPicker(onDismiss: () -> Unit, onSelect: (String) -> Unit) {
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        dismissButton = {
+            onRefresh?.let { refresh -> TextButton(onClick = refresh) { Text("Refresh availability") } }
+        },
     )
 }
 

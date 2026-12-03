@@ -57,10 +57,19 @@ struct StreamingAvailabilityView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .movieMateCard()
+        .background(MovieMateTheme.card, in: RoundedRectangle(cornerRadius: MovieMateTheme.cardRadius))
+        .overlay {
+            RoundedRectangle(cornerRadius: MovieMateTheme.cardRadius).strokeBorder(MovieMateTheme.border)
+        }
         .task(id: key) { await load(key) }
         .sheet(isPresented: $choosingCountry) {
-            StreamingCountryPicker(selection: $region)
+            StreamingCountryPicker(
+                selection: $region,
+                onRefresh: isRefreshing || current?.status == "UNCONFIGURED" ? nil : {
+                    choosingCountry = false
+                    refreshCount += 1
+                }
+            )
         }
     }
 
@@ -72,6 +81,7 @@ struct StreamingAvailabilityView: View {
         HStack(spacing: 9) {
             Image(systemName: "play.circle")
                 .font(.system(size: 23, weight: .regular))
+                .foregroundStyle(MovieMateTheme.accentLight)
                 .accessibilityHidden(true)
             Text("Where to watch")
                 .font(.headline)
@@ -91,10 +101,6 @@ struct StreamingAvailabilityView: View {
                 .foregroundStyle(MovieMateTheme.primaryText)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 7)
-                .background(MovieMateTheme.card, in: RoundedRectangle(cornerRadius: 8))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 8).strokeBorder(MovieMateTheme.border)
-                }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
@@ -118,11 +124,13 @@ struct StreamingAvailabilityView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Text(expanded ? "Show fewer providers" : "More providers (\(hidden))")
+                        Spacer(minLength: 4)
                         Image(systemName: expanded ? "chevron.up" : "chevron.down")
                             .font(.caption2.weight(.semibold))
                             .accessibilityHidden(true)
                     }
                     .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(MovieMateTheme.primaryText)
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
                 }
@@ -134,27 +142,14 @@ struct StreamingAvailabilityView: View {
 
     private func footer(_ current: IosStreamingRecord?) -> some View {
         HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 4) {
-                if let current, current.checkedAtEpochMillis > 0 {
-                    let date = Date(timeIntervalSince1970: Double(current.checkedAtEpochMillis) / 1000)
-                    Text("Updated \(date.formatted(date: .abbreviated, time: .shortened))")
-                }
-                Text("JustWatch via TMDB")
+            let timestamp = current.flatMap { record in
+                record.checkedAtEpochMillis > 0 ? Date(timeIntervalSince1970: Double(record.checkedAtEpochMillis) / 1000) : nil
             }
+            Text(timestamp.map {
+                "Checked \($0.formatted(date: .abbreviated, time: .shortened)) · JustWatch / TMDB"
+            } ?? "JustWatch / TMDB")
             .font(.caption2)
-            Spacer(minLength: 4)
-            Button {
-                refreshCount += 1
-            } label: {
-                Image(systemName: "arrow.clockwise")
-                    .font(.caption.weight(.semibold))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(isRefreshing || current?.status == "UNCONFIGURED")
-            .opacity(isRefreshing || current?.status == "UNCONFIGURED" ? 0.45 : 1)
-            .accessibilityLabel("Refresh streaming availability")
+            Spacer(minLength: 8)
             if let urlString = current?.tmdbUrl, !urlString.isEmpty, let url = URL(string: urlString) {
                 Link(destination: url) {
                     Label("View on TMDB", systemImage: "arrow.up.right")
@@ -225,7 +220,7 @@ struct StreamingAvailabilityView: View {
                 }
             }
         }
-        .padding(.vertical, 9)
+        .padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
@@ -254,7 +249,7 @@ struct StreamingAvailabilityView: View {
 
     private func accessBadges(_ access: [StreamingAccess]) -> some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 4) {
+            HStack(spacing: 7) {
                 ForEach(access, id: \.name) { accessBadge($0) }
             }
             VStack(alignment: .leading, spacing: 4) {
@@ -269,7 +264,7 @@ struct StreamingAvailabilityView: View {
             .foregroundStyle(access.isIncluded ? MovieMateTheme.accentLight : MovieMateTheme.secondaryText)
             .padding(.horizontal, 7)
             .padding(.vertical, 4)
-            .background(access.isIncluded ? MovieMateTheme.accentContainer : MovieMateTheme.elevatedCard,
+            .background(access.isIncluded ? MovieMateTheme.accentContainer : MovieMateTheme.card,
                         in: RoundedRectangle(cornerRadius: 6))
             .overlay {
                 RoundedRectangle(cornerRadius: 6).strokeBorder(MovieMateTheme.border)
@@ -283,6 +278,7 @@ struct StreamingAvailabilityView: View {
 
 private struct StreamingCountryPicker: View {
     @Binding var selection: String
+    let onRefresh: (() -> Void)?
     @State private var query = ""
     @Environment(\.dismiss) private var dismiss
 
@@ -313,7 +309,12 @@ private struct StreamingCountryPicker: View {
             }
             .searchable(text: $query)
             .navigationTitle("Streaming country")
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+                if let onRefresh {
+                    ToolbarItem(placement: .primaryAction) { Button("Refresh availability", action: onRefresh) }
+                }
+            }
         }
     }
 }

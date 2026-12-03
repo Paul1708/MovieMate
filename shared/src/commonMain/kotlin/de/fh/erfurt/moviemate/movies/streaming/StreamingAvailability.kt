@@ -57,7 +57,7 @@ data class StreamingOffers(
 }
 
 enum class StreamingAccess(val label: String, val isIncluded: Boolean = false) {
-    SUBSCRIPTION("Subscription", true),
+    SUBSCRIPTION("In subscription", true),
     FREE("Free", true),
     ADS("Free with ads", true),
     RENT("Rent"),
