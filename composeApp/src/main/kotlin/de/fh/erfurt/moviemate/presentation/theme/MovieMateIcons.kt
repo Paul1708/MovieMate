@@ -28,6 +28,7 @@ object MovieMateIcons {
     @DrawableRes val edit = R.drawable.ic_edit_24
     @DrawableRes val home = R.drawable.ic_home_24
     @DrawableRes val image = R.drawable.ic_image_24
+    @DrawableRes val streamingPlay = R.drawable.ic_streaming_play_24
     @DrawableRes val refresh = R.drawable.ic_refresh_24
     @DrawableRes val rating = R.drawable.ic_star_24
     @DrawableRes val runtime = R.drawable.ic_schedule_24

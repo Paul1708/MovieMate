@@ -68,7 +68,7 @@ class StreamingAvailabilityTest {
                 assertEquals("imdb_id", request.url.parameters["external_source"])
                 """{"movie_results":[{"id":11}],"tv_results":[{"id":42}]}"""
             } else {
-                """{"results":{"DE":{"flatrate":[{"provider_name":"Example Stream"}],"rent":[{"provider_name":"Example Store"}],"link":"https://www.themoviedb.org/tv/42/watch"},"US":{"buy":[{"provider_name":"US Only"}]}}}"""
+                """{"results":{"DE":{"flatrate":[{"provider_name":"Example Stream","logo_path":"/stream.png"}],"rent":[{"provider_name":"Example Store","logo_path":"https://other.invalid/example.png"}],"link":"https://www.themoviedb.org/tv/42/watch"},"US":{"buy":[{"provider_name":"US Only"}]}}}"""
             }
             respond(fixture, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
         })
@@ -78,6 +78,10 @@ class StreamingAvailabilityTest {
             assertEquals(listOf("/3/find/tt0133093", "/3/tv/42/watch/providers"), paths)
             assertEquals(listOf("Example Stream"), result.offers?.subscription)
             assertEquals(listOf("Example Store"), result.offers?.rent)
+            assertEquals(
+                listOf("https://image.tmdb.org/t/p/w92/stream.png", null),
+                result.offers?.providerRows?.map { it.logoUrl },
+            )
             assertTrue(result.offers?.buy.orEmpty().isEmpty())
             assertEquals("https://www.themoviedb.org/tv/42/watch", result.offers?.tmdbUrl)
         } finally {
